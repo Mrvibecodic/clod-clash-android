@@ -15,6 +15,8 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.Proxy
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 
 object GeoData {
     private const val TAG = "GeoData"
@@ -27,6 +29,9 @@ object GeoData {
     private const val STALE_TEMP = 60L * 60 * 1000
     private const val MIN_SIZE = 512L * 1024
     private const val SIZE_LIMIT = 64L * 1024 * 1024
+
+    private const val GEOSITE = "geosite.dat"
+    private const val GEOSITE_REQUIRED = "cn"
 
     private val MMDB_MARKER = byteArrayOf(
         0xAB.toByte(), 0xCD.toByte(), 0xEF.toByte(),
@@ -159,37 +164,129 @@ object GeoData {
                 return@firstRoute null
             }
 
-            verify(target, name).takeIf { it }
+            readable(target, name).takeIf { it }
         } == true
 
-    private fun verify(file: File, name: String): Boolean {
-        if (!name.endsWith(".mmdb") && !name.endsWith(".metadb")) {
-            return true
+    // Базу, которую ядро не откроет, оно удаляет и качает взамен само, мимо
+    // блокировки, — такую не ставим. false — только там, где ядро откажет, как
+    // только база понадобится (GeoSite без cn — при первом правиле GEOSITE);
+    // ошибка чтения — исключением
+    fun readable(file: File, name: String): Boolean {
+        val accepted = RandomAccessFile(file, "r").use {
+            val buffer = it.channel.map(FileChannel.MapMode.READ_ONLY, 0, it.length())
+
+            when {
+                name.endsWith(".mmdb") || name.endsWith(".metadb") -> hasMaxMindMetadata(buffer)
+                name == GEOSITE -> geoSiteHas(buffer, GEOSITE_REQUIRED) != false
+                else -> true
+            }
         }
 
-        return try {
-            val size = file.length()
-            val window = minOf(size, 4096L)
-            val tail = ByteArray(window.toInt())
-
-            RandomAccessFile(file, "r").use {
-                it.seek(size - window)
-                it.readFully(tail)
-            }
-
-            val found = (0..tail.size - MMDB_MARKER.size).any { offset ->
-                MMDB_MARKER.indices.all { tail[offset + it] == MMDB_MARKER[it] }
-            }
-
-            if (!found) {
-                Log.w("$TAG: $name is not a database")
-            }
-
-            found
-        } catch (e: Exception) {
-            Log.w("$TAG: $name: $e", e)
-
-            false
+        if (!accepted) {
+            Log.w("$TAG: $name is not a database")
         }
+
+        return accepted
+    }
+
+    fun listRequired(name: String): Boolean = name == GEOSITE
+
+    internal fun hasMaxMindMetadata(buffer: ByteBuffer): Boolean {
+        for (start in buffer.limit() - MMDB_MARKER.size downTo 0) {
+            var matched = 0
+
+            while (matched < MMDB_MARKER.size && buffer.get(start + matched) == MMDB_MARKER[matched]) {
+                matched++
+            }
+
+            if (matched == MMDB_MARKER.size) {
+                return true
+            }
+        }
+
+        return false
+    }
+
+    // Есть ли в GeoSiteList список с этим кодом. Загрузчики ядра строже друг
+    // друга по-разному: один читает файл целиком, другой — записи до нужной, —
+    // поэтому найденный список засчитывается, что бы ни было в остальном файле.
+    // false — списка не найти ни одному загрузчику; null — разбор не по силам
+    internal fun geoSiteHas(buffer: ByteBuffer, code: String): Boolean? {
+        var found = false
+        var unsure = false
+
+        val listed = fields(buffer, 0, buffer.limit()) { field, start, end ->
+            if (field != 1 || found) return@fields
+
+            val entry = fields(buffer, start, end) { inner, from, to ->
+                if (inner == 1 && ascii(buffer, from, to).equals(code, ignoreCase = true)) found = true
+            }
+
+            if (entry == null) unsure = true
+        }
+
+        return when {
+            found -> true
+            listed == null || unsure -> null
+            else -> false
+        }
+    }
+
+    private fun ascii(buffer: ByteBuffer, from: Int, to: Int): String =
+        String(ByteArray(to - from) { buffer.get(from + it) }, Charsets.ISO_8859_1)
+
+    // Поля сообщения protobuf в [from, to): onBytes — для полей с длиной.
+    // false — разметка битая, null — группа или длина, которую ядро читает
+    // по-своему (разбор оставлен ядру)
+    private fun fields(buffer: ByteBuffer, from: Int, to: Int, onBytes: (Int, Int, Int) -> Unit): Boolean? {
+        var at = from
+
+        fun varint(): Long? {
+            var value = 0L
+            var shift = 0
+
+            while (shift < 64 && at < to) {
+                val byte = buffer.get(at++).toInt()
+
+                value = value or ((byte and 0x7F).toLong() shl shift)
+
+                if (byte and 0x80 == 0) return value
+
+                shift += 7
+            }
+
+            return null
+        }
+
+        while (at < to) {
+            val tag = varint() ?: return false
+            val field = tag ushr 3
+
+            if (field < 1 || field > Int.MAX_VALUE) return false
+
+            when ((tag and 7).toInt()) {
+                0 -> varint() ?: return false
+                1 -> if (to - at < 8) return false else at += 8
+                2 -> {
+                    val length = varint() ?: return false
+
+                    // Длину от 2^63 один из загрузчиков ядра читает как шаг назад
+                    if (length < 0) return null
+
+                    if (length > to - at) return false
+
+                    val start = at
+
+                    at += length.toInt()
+
+                    onBytes(field.toInt(), start, at)
+                }
+                5 -> if (to - at < 4) return false else at += 4
+                3 -> return null
+                else -> return false
+            }
+        }
+
+        return true
     }
 }

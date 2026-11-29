@@ -127,7 +127,8 @@ connections.
 
 For those who know what they are changing: **Override** of configuration parameters on top of any
 subscription (ports, DNS, mode, hosts), domain sniffing, importing your own GeoIP, GeoSite and ASN
-databases. The arrow button in the screen header resets all overrides.
+databases. The arrow button in the screen header resets all overrides. A file that is clearly not a
+database is not imported, and neither is a GeoSite file without the `cn` list: the core refuses it.
 
 DNS is set in **Core features → Override → DNS**, the **Strategy** item:
 

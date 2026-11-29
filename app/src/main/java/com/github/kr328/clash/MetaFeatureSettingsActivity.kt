@@ -24,6 +24,7 @@ import java.io.File
 import java.io.FileOutputStream
 import com.github.kr328.clash.design.R
 import com.github.kr328.clash.service.R as ServiceR
+import com.github.kr328.clash.util.GeoData
 import com.github.kr328.clash.util.displayName
 
 class MetaFeatureSettingsActivity : BaseActivity<MetaFeatureSettingsDesign>() {
@@ -126,6 +127,7 @@ class MetaFeatureSettingsActivity : BaseActivity<MetaFeatureSettingsDesign>() {
         }
 
         var noSpace = false
+        var unreadable = false
 
         // Выбранный файл доезжает до места и после ухода с экрана
         val imported = withContext(NonCancellable + Dispatchers.IO) {
@@ -146,7 +148,9 @@ class MetaFeatureSettingsActivity : BaseActivity<MetaFeatureSettingsDesign>() {
                         true
                     } ?: false
 
-                    opened && GeoAssets.writeGuarded(this@MetaFeatureSettingsActivity) {
+                    unreadable = opened && !GeoData.readable(temp, target.name)
+
+                    opened && !unreadable && GeoAssets.writeGuarded(this@MetaFeatureSettingsActivity) {
                         if (!temp.moveDurablyTo(File(clashDir, target.name))) {
                             return@writeGuarded false
                         }
@@ -172,6 +176,13 @@ class MetaFeatureSettingsActivity : BaseActivity<MetaFeatureSettingsDesign>() {
                 getString(R.string.geofile_imported, displayName),
                 ToastDuration.Long,
                 detail = if (clashActive) getString(R.string.geofile_after_reconnect) else null,
+            )
+        } else if (unreadable) {
+            design?.showToast(
+                message = getString(R.string.geofile_import_failed),
+                duration = ToastDuration.Long,
+                detail = getString(if (GeoData.listRequired(target.name)) R.string.geofile_no_cn_list else R.string.geofile_rejected_by_core),
+                kind = NoticeKind.Error,
             )
         } else if (noSpace) {
             design?.showToast(getString(ServiceR.string.clod_update_cause_storage), ToastDuration.Long, kind = NoticeKind.Error)

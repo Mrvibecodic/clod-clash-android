@@ -246,6 +246,8 @@
     <string name="geofile_import_failed">Не удалось загрузить</string>
     <string name="geofile_unknown_db_format">Неизвестный формат базы</string>
     <string name="geofile_unknown_db_format_message">Поддерживаются только %1$s</string>
+    <string name="geofile_rejected_by_core">Ядро не сможет прочитать этот файл</string>
+    <string name="geofile_no_cn_list">Ядро не найдёт в файле список cn, а без него GeoSite не принимает</string>
     <string name="geofile_imported">%1$s загружен</string>
     <string name="geofile_after_reconnect">Ядро возьмёт его после переподключения</string>
     <string name="external_control_activity">Внешнее управление</string>
