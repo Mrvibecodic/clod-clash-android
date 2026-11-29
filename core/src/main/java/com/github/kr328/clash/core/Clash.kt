@@ -2,10 +2,9 @@ package com.github.kr328.clash.core
 
 import com.github.kr328.clash.core.bridge.*
 import com.github.kr328.clash.core.model.*
+import com.github.kr328.clash.core.util.LogcatQueue
 import com.github.kr328.clash.core.util.parseInetSocketAddress
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -374,18 +373,19 @@ object Clash {
         Bridge.nativeReloadGeoData()
     }
 
-    fun subscribeLogcat(): ReceiveChannel<LogMessage> {
-        return Channel<LogMessage>(32).apply {
-            Bridge.nativeSubscribeLogcat(object : LogcatInterface {
-                // Исключение отсюда — единственный выход горутины подписки в
-                // ядре: по нему она снимает подписку и отпускает этот объект
-                @OptIn(DelicateCoroutinesApi::class)
-                override fun received(jsonPayload: String) {
-                    check(!isClosedForSend) { "logcat channel closed" }
+    fun subscribeLogcat(): ReceiveChannel<LogcatQueue.Line> {
+        val queue = LogcatQueue(32)
 
-                    trySend(CoreJson.decodeFromString(LogMessage.serializer(), jsonPayload))
-                }
-            })
-        }
+        Bridge.nativeSubscribeLogcat(object : LogcatInterface {
+            // Исключение отсюда — единственный выход горутины подписки в
+            // ядре: по нему она снимает подписку и отпускает этот объект
+            override fun received(jsonPayload: String) {
+                check(!queue.isClosed) { "logcat channel closed" }
+
+                queue.offer(CoreJson.decodeFromString(LogMessage.serializer(), jsonPayload))
+            }
+        })
+
+        return queue.lines
     }
 }

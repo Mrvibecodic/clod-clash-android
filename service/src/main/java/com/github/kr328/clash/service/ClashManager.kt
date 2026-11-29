@@ -4,6 +4,7 @@ import android.content.Context
 import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.core.model.*
+import com.github.kr328.clash.core.util.LogcatQueue
 import com.github.kr328.clash.service.clash.module.ConfigurationModule
 import com.github.kr328.clash.service.data.ImportedDao
 import com.github.kr328.clash.service.data.ModeChoice
@@ -32,7 +33,7 @@ class ClashManager(private val context: Context) : IClashManager,
     CoroutineScope by CoroutineScope(Dispatchers.IO) {
     private val store = ServiceStore(context)
     private val selections = Selections.queue
-    private var logReceiver: ReceiveChannel<LogMessage>? = null
+    private var logReceiver: ReceiveChannel<LogcatQueue.Line>? = null
     private var markReceiver: Job? = null
 
     override fun queryTrafficTotal(): Long {
@@ -249,7 +250,11 @@ class ClashManager(private val context: Context) : IClashManager,
                     launch {
                         try {
                             while (isActive) {
-                                observer.newItem(c.receive())
+                                val line = c.receive()
+
+                                line.gapNotice("core log came faster than it could be passed on")?.let(observer::newItem)
+
+                                observer.newItem(line.log)
                             }
                         } catch (e: CancellationException) {
                         } catch (e: Exception) {

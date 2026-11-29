@@ -19,9 +19,9 @@ import com.github.kr328.clash.common.compat.startForegroundCompat
 import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.core.model.LogMessage
+import com.github.kr328.clash.core.util.LogcatQueue
 import com.github.kr328.clash.log.LogcatCache
 import com.github.kr328.clash.log.LogcatWriter
-import com.github.kr328.clash.log.OverflowGap
 import com.github.kr328.clash.service.RemoteService
 import com.github.kr328.clash.service.remote.ILogObserver
 import com.github.kr328.clash.service.remote.IRemoteService
@@ -30,7 +30,6 @@ import com.github.kr328.clash.util.logsDir
 import com.github.kr328.clash.util.unbindServiceSilent
 import com.github.kr328.clash.util.withAppLocale
 import kotlinx.coroutines.*
-import kotlinx.coroutines.channels.Channel
 import java.io.IOException
 import java.util.*
 
@@ -41,16 +40,12 @@ class LogcatService : Service(), CoroutineScope by CoroutineScope(Dispatchers.De
 
     private val cache = LogcatCache()
 
-    private class Queued(val log: LogMessage, val dropped: Int = 0)
-
-    private val channel = Channel<Queued>(CACHE_CAPACITY)
+    private val queue = LogcatQueue(CACHE_CAPACITY)
 
     private val observer = object : ILogObserver {
-        private val gap = OverflowGap()
-
         override fun newItem(log: LogMessage) {
             runCatching {
-                if (gap.offer { dropped -> channel.trySend(Queued(log, dropped)).isSuccess }) {
+                if (queue.offer(log)) {
                     Log.w("Logcat buffer overflow, messages dropped")
                 }
             }.onFailure {
@@ -73,7 +68,7 @@ class LogcatService : Service(), CoroutineScope by CoroutineScope(Dispatchers.De
         override fun onServiceDisconnected(name: ComponentName?) {
             remote = null
 
-            channel.trySend(Queued(notice("background process died, waiting for restart")))
+            queue.offer(notice("background process died, waiting for restart"))
 
             // До Android 8 нет onBindingDied: что система процесс больше не
             // поднимет, узнаётся только по тому, что он долго не вернулся
@@ -82,7 +77,7 @@ class LogcatService : Service(), CoroutineScope by CoroutineScope(Dispatchers.De
                 restartWait = launch {
                     delay(RESTART_WAIT_MS)
 
-                    if (remote == null) channel.close()
+                    if (remote == null) queue.close()
                 }
             }
         }
@@ -98,7 +93,7 @@ class LogcatService : Service(), CoroutineScope by CoroutineScope(Dispatchers.De
         override fun onBindingDied(name: ComponentName?) {
             remote = null
 
-            channel.close()
+            queue.close()
         }
     }
 
@@ -176,12 +171,10 @@ class LogcatService : Service(), CoroutineScope by CoroutineScope(Dispatchers.De
 
                 LogcatWriter(this@LogcatService).use {
                     while (isActive) {
-                        val queued = channel.receiveCatching().getOrNull()
+                        val queued = queue.lines.receiveCatching().getOrNull()
                         val msg = queued?.log
 
-                        val gap = queued?.dropped?.takeIf { lost -> lost > 0 }?.let { lost ->
-                            LogMessage(LogMessage.Level.Warning, "[APP] $lost log lines dropped, recording could not keep up", queued.log.time)
-                        }
+                        val gap = queued?.gapNotice(RECORDING_GAP)
 
                         if (msg != null && (gap == null || it.appendMessage(gap)) && it.appendMessage(msg)) {
                             if (gap != null) cache.append(gap)
@@ -198,6 +191,14 @@ class LogcatService : Service(), CoroutineScope by CoroutineScope(Dispatchers.De
                                 "log file could not be trimmed (${it.failure}), recording stopped"
                             },
                         )
+
+                        if (msg == null) {
+                            LogcatQueue.gapNotice(queue.takeDropped(), RECORDING_GAP, last.time)?.let { tail ->
+                                it.appendLast(tail)
+
+                                cache.append(tail)
+                            }
+                        }
 
                         it.appendLast(last)
 
@@ -273,6 +274,7 @@ class LogcatService : Service(), CoroutineScope by CoroutineScope(Dispatchers.De
     companion object {
         private const val CHANNEL_ID = "clash_logcat_channel"
         private const val CACHE_CAPACITY = 128
+        private const val RECORDING_GAP = "recording could not keep up"
 
         // Перезапуск упавшей службы система откладывает всё дольше (до ~4 мин)
         private const val RESTART_WAIT_MS = 5L * 60 * 1000
