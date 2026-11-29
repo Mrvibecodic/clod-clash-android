@@ -87,18 +87,20 @@ object GeoData {
                 }
 
                 if (downloaded.isNotEmpty()) {
-                    GeoAssets.writeGuarded(context) {
-                        downloaded.forEach { (name, temp) ->
-                            if (temp.moveDurablyTo(File(context.clashDir, name))) {
-                                updated += name
-                            } else {
-                                Log.w("$TAG: unable to replace $name")
+                    try {
+                        GeoAssets.writeGuarded(context) {
+                            downloaded.forEach { (name, temp) ->
+                                if (temp.moveDurablyTo(File(context.clashDir, name))) {
+                                    updated += name
+                                } else {
+                                    Log.w("$TAG: unable to replace $name")
 
-                                temp.delete()
-
-                                failed += name
+                                    failed += name
+                                }
                             }
                         }
+                    } finally {
+                        downloaded.values.forEach { it.delete() }
                     }
                 }
             }

@@ -2,9 +2,11 @@ package com.github.kr328.clash
 
 import android.net.Uri
 import android.os.Bundle
+import android.os.Process
 import androidx.activity.result.contract.ActivityResultContracts
 import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.common.util.GeoAssets
+import com.github.kr328.clash.common.util.TempArtifacts
 import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.core.model.ConfigurationOverride
 import com.github.kr328.clash.design.MetaFeatureSettingsDesign
@@ -13,8 +15,11 @@ import com.github.kr328.clash.design.ui.ToastDuration
 import com.github.kr328.clash.service.util.UpdateFailures
 import com.github.kr328.clash.common.util.clashDir
 import com.github.kr328.clash.common.util.moveDurablyTo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import com.github.kr328.clash.design.R
@@ -122,36 +127,43 @@ class MetaFeatureSettingsActivity : BaseActivity<MetaFeatureSettingsDesign>() {
 
         var noSpace = false
 
-        val imported = GeoAssets.writeGuarded(this) {
-            val destination = File(clashDir, target.name)
-            val temp = File(clashDir, "${target.name}.importing")
-
+        // Выбранный файл доезжает до места и после ухода с экрана
+        val imported = withContext(NonCancellable + Dispatchers.IO) {
             try {
+                // Распаковка при старте убирает временные файлы своего процесса
+                GeoAssets.awaitReady(this@MetaFeatureSettingsActivity)
+
                 clashDir.mkdirs()
 
-                val opened = contentResolver.openInputStream(uri)?.use { input ->
-                    FileOutputStream(temp).use { output ->
-                        input.copyTo(output)
+                val temp = File.createTempFile("${target.name}.", "${TempArtifacts.MARK}.${Process.myPid()}", clashDir)
+
+                try {
+                    val opened = contentResolver.openInputStream(uri)?.use { input ->
+                        FileOutputStream(temp).use { output ->
+                            input.copyTo(output)
+                        }
+
+                        true
+                    } ?: false
+
+                    opened && GeoAssets.writeGuarded(this@MetaFeatureSettingsActivity) {
+                        if (!temp.moveDurablyTo(File(clashDir, target.name))) {
+                            return@writeGuarded false
+                        }
+
+                        target.obsolete.forEach { File(clashDir, it).delete() }
+
+                        true
                     }
-
-                    true
-                } ?: false
-
-                if (!opened || !temp.moveDurablyTo(destination)) {
-                    return@writeGuarded false
+                } finally {
+                    temp.delete()
                 }
-
-                target.obsolete.forEach { File(clashDir, it).delete() }
-
-                true
             } catch (e: Exception) {
                 Log.w("Import geo file: $e", e)
 
                 noSpace = UpdateFailures.noSpace(e)
 
                 false
-            } finally {
-                temp.delete()
             }
         }
 

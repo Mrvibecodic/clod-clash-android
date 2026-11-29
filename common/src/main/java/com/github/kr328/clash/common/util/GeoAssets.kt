@@ -13,6 +13,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InterruptedIOException
 import java.io.RandomAccessFile
 import java.nio.channels.FileLock
 import java.util.concurrent.TimeUnit
@@ -71,7 +73,7 @@ object GeoAssets {
 
             scope.launch {
                 try {
-                    guarded(application) { extractAll(application) }
+                    guarded(application, READY_TIMEOUT - LOCK_TIMEOUT) { extractAll(application) }
                 } catch (e: Throwable) {
                     Log.w("$TAG: $e", e)
                 } finally {
@@ -96,75 +98,52 @@ object GeoAssets {
     suspend fun <T> writeGuarded(context: Context, block: () -> T): T = withContext(Dispatchers.IO) {
         awaitReady(context)
 
-        guarded(context.applicationContext, block)
+        guarded(context.applicationContext, LOCK_TIMEOUT, block)
     }
 
-    private fun <T> guarded(context: Context, block: () -> T): T {
-        val deadline = SystemClock.elapsedRealtime() + LOCK_TIMEOUT
+    private fun <T> guarded(context: Context, timeout: Long, block: () -> T): T {
+        val deadline = SystemClock.elapsedRealtime() + timeout
 
         val held = try {
-            local.tryLock(LOCK_TIMEOUT, TimeUnit.MILLISECONDS)
+            local.tryLock(timeout, TimeUnit.MILLISECONDS)
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
 
-            false
+            throw InterruptedIOException("$TAG: interrupted")
         }
 
         if (!held) {
-            Log.w("$TAG: local lock is busy")
+            throw IOException("$TAG: busy in this process")
         }
 
         try {
-            return fileGuarded(context, deadline, block)
+            return fileGuarded(File(context.filesDir, "geo.lock"), { SystemClock.elapsedRealtime() >= deadline }, block)
         } finally {
-            if (held) {
-                local.unlock()
-            }
+            local.unlock()
         }
     }
 
-    private fun <T> fileGuarded(context: Context, deadline: Long, block: () -> T): T {
-        val handle = try {
-            RandomAccessFile(File(context.filesDir, "geo.lock"), "rw")
-        } catch (e: Throwable) {
-            Log.w("$TAG: $e", e)
-
-            null
-        } ?: return block()
-
-        return handle.use { file ->
-            val lock = acquire(file, deadline)
+    internal fun <T> fileGuarded(lockFile: File, expired: () -> Boolean, block: () -> T): T =
+        RandomAccessFile(lockFile, "rw").use { file ->
+            val lock = acquire(file, expired)
 
             try {
                 block()
             } finally {
                 try {
-                    lock?.release()
+                    lock.release()
                 } catch (e: Throwable) {
                     Log.w("$TAG: $e", e)
                 }
             }
         }
-    }
 
-    private fun acquire(file: RandomAccessFile, deadline: Long): FileLock? {
+    private fun acquire(file: RandomAccessFile, expired: () -> Boolean): FileLock {
         while (true) {
-            val lock = try {
-                file.channel.tryLock()
-            } catch (e: Throwable) {
-                Log.w("$TAG: $e", e)
+            file.channel.tryLock()?.let { return it }
 
-                return null
-            }
-
-            if (lock != null) {
-                return lock
-            }
-
-            if (SystemClock.elapsedRealtime() >= deadline) {
-                Log.w("$TAG: lock is busy")
-
-                return null
+            if (expired()) {
+                throw IOException("$TAG: busy")
             }
 
             try {
@@ -172,7 +151,7 @@ object GeoAssets {
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
 
-                return null
+                throw InterruptedIOException("$TAG: interrupted")
             }
         }
     }
@@ -208,6 +187,9 @@ object GeoAssets {
                     file.delete()
                 }
             }
+
+        // Брошенные копии импорта прежних версий: тогда копия шла под общим именем
+        dir.listFiles { file -> file.name.endsWith(".importing") }?.forEach { it.delete() }
     }
 
     fun stamp(size: Long, lastModified: Long): String = "$size:$lastModified"
