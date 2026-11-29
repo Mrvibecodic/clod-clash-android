@@ -16,6 +16,9 @@ val Context.pendingDir: File
 val Context.processingDir: File
     get() = filesDir.resolve("processing")
 
+val Context.importsDir: File
+    get() = filesDir.resolve("imports")
+
 /** Когда подписку загружали в последний раз — mtime её `config.yaml`; 0, если ни разу. */
 fun Context.fetchedAt(uuid: UUID): Long =
     importedDir.resolve(uuid.toString()).resolve("config.yaml").lastModified()

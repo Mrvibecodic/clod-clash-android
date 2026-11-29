@@ -4,11 +4,13 @@ package com.github.kr328.clash.remote
 
 import android.content.Context
 import android.net.Uri
+import androidx.core.os.bundleOf
 import com.github.kr328.clash.common.constants.Authorities
 import com.github.kr328.clash.common.util.HumanMessage
 import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.model.File
 import com.github.kr328.clash.design.util.localeCollator
+import com.github.kr328.clash.service.FilesProvider
 import com.github.kr328.clash.util.copyContentTo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -64,20 +66,12 @@ class FilesClient(private val context: Context) {
         parentDocumentId: String,
         source: Uri,
         name: String
-    ) = withContext(Dispatchers.IO) {
-        val target = buildDocumentUri("$parentDocumentId/$name")
-
-        context.contentResolver.copyContentTo(source, target)
-    }
+    ) = importTo("$parentDocumentId/$name", source)
 
     suspend fun copyDocument(
         documentId: String,
         source: Uri
-    ) {
-        val target = buildDocumentUri(documentId)
-
-        context.contentResolver.copyContentTo(source, target)
-    }
+    ) = importTo(documentId, source)
 
     suspend fun copyDocument(
         target: Uri,
@@ -86,6 +80,17 @@ class FilesClient(private val context: Context) {
         val source = buildDocumentUri(documentId)
 
         context.contentResolver.copyContentTo(source, target)
+    }
+
+    private suspend fun importTo(documentId: String, source: Uri) {
+        withContext(Dispatchers.IO) {
+            context.contentResolver.call(
+                buildDocumentUri(documentId),
+                FilesProvider.METHOD_IMPORT,
+                documentId,
+                bundleOf(FilesProvider.EXTRA_SOURCE to source.toString())
+            ) ?: throw IllegalStateException(context.getString(R.string.clod_service_unavailable))
+        }
     }
 
     fun buildDocumentUri(documentId: String): Uri {

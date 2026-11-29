@@ -5,21 +5,33 @@ import android.content.res.Configuration
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.database.sqlite.SQLiteException
+import android.net.Uri
+import android.os.Binder
+import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
+import android.os.Process
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Root
 import android.provider.DocumentsProvider
 import com.github.kr328.clash.common.constants.Authorities
 import com.github.kr328.clash.common.util.PatternFileName
+import com.github.kr328.clash.common.util.writeAtomically
 import com.github.kr328.clash.service.document.*
+import com.github.kr328.clash.service.util.importsDir
 import com.github.kr328.clash.service.util.withStoredLocale
 import kotlinx.coroutines.runBlocking
+import java.io.File
 import java.io.FileNotFoundException
+import java.io.FileOutputStream
+import java.io.IOException
 import android.provider.DocumentsContract.Document as D
 
 class FilesProvider : DocumentsProvider() {
     companion object {
+        const val METHOD_IMPORT = "import"
+        const val EXTRA_SOURCE = "source"
+
         private const val DEFAULT_ROOT_ID = "0"
 
         private val DEFAULT_DOCUMENT_COLUMNS = arrayOf(
@@ -65,6 +77,39 @@ class FilesProvider : DocumentsProvider() {
                 throw FileNotFoundException("invalid path $documentId")
 
             ParcelFileDescriptor.open(document.file, ParcelFileDescriptor.parseMode(m))
+        }
+    }
+
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        if (method != METHOD_IMPORT) return super.call(method, arg, extras)
+
+        // Источник открывается с правами приложения — импорт только для него самого
+        if (Binder.getCallingUid() != Process.myUid())
+            throw SecurityException("import is not allowed")
+
+        val source = Uri.parse(extras?.getString(EXTRA_SOURCE) ?: throw IllegalArgumentException("missing source"))
+
+        return runBlocking {
+            query {
+                val context = context!!
+
+                try {
+                    (context.contentResolver.openInputStream(source) ?: throw FileNotFoundException("$source not found")).use {
+                        val document = picker.pick(Paths.resolve(arg ?: "/"), true)
+
+                        if (document !is FileDocument)
+                            throw FileNotFoundException("invalid path $arg")
+
+                        val temp = File.createTempFile("import", ".part", context.importsDir.apply { mkdirs() })
+
+                        document.file.writeAtomically(temp) { file -> FileOutputStream(file).use { output -> it.copyTo(output) } }
+                    }
+                } catch (e: IOException) {
+                    throw IllegalStateException(e.message ?: e.toString(), e)
+                }
+
+                Bundle.EMPTY
+            }
         }
     }
 
@@ -164,7 +209,10 @@ class FilesProvider : DocumentsProvider() {
         context?.contentResolver?.notifyChange(DocumentsContract.buildRootsUri(Authorities.FILES_PROVIDER), null)
     }
 
+    // Импорт идёт только в этом процессе: при его старте недописанных копий нет
     override fun onCreate(): Boolean {
+        context!!.importsDir.deleteRecursively()
+
         return true
     }
 
