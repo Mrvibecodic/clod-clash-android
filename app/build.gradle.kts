@@ -1,3 +1,4 @@
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.file.Files
@@ -49,6 +50,8 @@ val geoFilesReadTimeout = 120_000
 
 val geoFilesMaxAge = 24L * 60 * 60 * 1000
 
+val geoFilesRetryDelays = listOf(10_000L, 30_000L, 60_000L, 120_000L)
+
 // Та же таблица, что GeoAssets.files в :common (скрипт сборки модуль не видит)
 val geoFilesBase = "https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest"
 
@@ -86,22 +89,42 @@ task("downloadGeoFiles") {
 
             outputPath.parentFile.mkdirs()
 
-            val connection = URL(downloadUrl).openConnection() as HttpURLConnection
+            var attempt = 0
 
-            connection.connectTimeout = geoFilesConnectTimeout
-            connection.readTimeout = geoFilesReadTimeout
-            connection.instanceFollowRedirects = true
+            while (true) {
+                val connection = URL(downloadUrl).openConnection() as HttpURLConnection
 
-            try {
-                if (connection.responseCode !in 200..299) {
-                    throw GradleException("$outputFileName: HTTP ${connection.responseCode}")
+                connection.connectTimeout = geoFilesConnectTimeout
+                connection.readTimeout = geoFilesReadTimeout
+                connection.instanceFollowRedirects = true
+
+                val failure = try {
+                    if (connection.responseCode !in 200..299) {
+                        throw GradleException("HTTP ${connection.responseCode}")
+                    }
+
+                    connection.inputStream.use { input ->
+                        Files.copy(input, outputPath.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                    }
+
+                    null
+                } catch (e: IOException) {
+                    e
+                } catch (e: GradleException) {
+                    e
+                } finally {
+                    connection.disconnect()
                 }
 
-                connection.inputStream.use { input ->
-                    Files.copy(input, outputPath.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                if (failure == null) break
+                if (attempt >= geoFilesRetryDelays.size) {
+                    throw GradleException("$outputFileName: ${failure.message}", failure)
                 }
-            } finally {
-                connection.disconnect()
+
+                val delay = geoFilesRetryDelays[attempt++]
+
+                println("$outputFileName: ${failure.message}, retry in ${delay / 1000} s")
+                Thread.sleep(delay)
             }
 
             val checksum = MessageDigest.getInstance("SHA-256")
