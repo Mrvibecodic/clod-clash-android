@@ -45,3 +45,18 @@ grep -q FreshConns adapter/provider/fresh.go
 grep -q CloseRetired transport/gun/retire.go
 grep -A3 -F 'func (c *Client) ResetNetwork()' transport/xhttp/client.go | grep -qF 'c.CloseRetired()'
 grep -A20 -F 'func (t *PoolClient) ResetNetwork()' transport/tuic/pool_client.go | grep -qF 't.CloseRetired()'
+# Отпечаток firefox: ключ GREASE ECH — случайные байты, как у Firefox
+grep -qF 'ext.EncapsulatedKey = key' component/tls/hello.go
+# Исправления из Alpha mihomo: DNS после смены сети, определение домена,
+# домены без регистра, пул и часы XHTTP, фрагменты Hysteria, ShadowTLS v2,
+# fake-ip-filter, dns-mode TUN, smux
+grep -qF 'r.group.Reset()' dns/resolver.go
+grep -q shouldCacheSniffFailure component/sniffer/dispatcher.go
+grep -qF 'strings.ToLower(metadata.RuleHost())' rules/common/domain_suffix.go
+grep -qF 'pickLocked(now)' transport/xhttp/reuse.go
+grep -qF 'if version < startVersion' transport/xhttp/browser.go
+grep -qF 'int(m.FragCount) != len(d.frags)' transport/hysteria/core/frag.go
+grep -qF 'io.TeeReader(conn, readHMAC)' transport/shadowtls/v2.go
+grep -qF 'dns.msftncsi.com' config/config.go
+grep -qF 'ignored invalid dns-mode' listener/sing_tun/server.go
+grep -A2 -F 'outbound.NewSingMux(*muxOption, proxy)' adapter/parser.go | grep -qF '_ = proxy.Close()'
