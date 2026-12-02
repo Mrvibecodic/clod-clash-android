@@ -177,7 +177,11 @@ object Updater {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 val flag = PackageManager.GET_SIGNING_CERTIFICATES
                 val installed = pm.getPackageInfo(context.packageName, flag).signingInfo
-                val candidate = pm.getPackageArchiveInfo(apk.absolutePath, flag)?.signingInfo
+                // Android 9 и 10 собирают сертификаты файла только при GET_SIGNATURES,
+                // с одним GET_SIGNING_CERTIFICATES signingInfo файла там всегда null
+                @Suppress("DEPRECATION")
+                val archiveFlags = flag or PackageManager.GET_SIGNATURES
+                val candidate = pm.getPackageArchiveInfo(apk.absolutePath, archiveFlags)?.signingInfo
 
                 val a = installed?.apkContentsSigners?.map { it.toCharsString() }?.toSet().orEmpty()
                 val b = candidate?.apkContentsSigners?.map { it.toCharsString() }?.toSet().orEmpty()
