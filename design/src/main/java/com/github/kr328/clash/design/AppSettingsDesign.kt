@@ -11,6 +11,7 @@ import androidx.core.os.LocaleListCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.github.kr328.clash.common.Global
 import com.github.kr328.clash.common.compat.isTelevision
 import com.github.kr328.clash.common.constants.Notifications
 import com.github.kr328.clash.design.compose.screen.AppSettingsAction
@@ -23,6 +24,7 @@ import com.github.kr328.clash.design.store.UiStore
 import com.github.kr328.clash.design.ui.ToastDuration
 import com.github.kr328.clash.design.util.showExceptionToast
 import com.github.kr328.clash.service.store.ServiceSettings
+import com.github.kr328.clash.service.util.sendNewYearDecorChanged
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -67,6 +69,7 @@ class AppSettingsDesign(
                 autoRestart = behavior.autoRestart,
                 darkMode = darkModes.indexOf(uiStore.darkMode).coerceAtLeast(0),
                 language = currentLanguage(),
+                newYearDecor = prefs.newYearDecor,
                 showGroupIcons = uiStore.showGroupIcons,
                 showAllGroupsOnHome = uiStore.showAllGroupsOnHome,
                 hideAppIcon = uiStore.hideAppIcon,
@@ -161,6 +164,7 @@ class AppSettingsDesign(
                         autoRestart = false,
                         darkMode = darkModes.indexOf(uiStore.darkMode).coerceAtLeast(0),
                         language = 0,
+                        newYearDecor = prefs.newYearDecor,
                         showGroupIcons = uiStore.showGroupIcons,
                         showAllGroupsOnHome = uiStore.showAllGroupsOnHome,
                         hideAppIcon = false,
@@ -266,6 +270,15 @@ class AppSettingsDesign(
                 state = state.copy(language = action.index)
 
                 applyLanguage(action.index)
+            }
+            is AppSettingsAction.SetNewYearDecor -> {
+                ServiceSettings.write {
+                    newYearDecor = action.enabled
+
+                    Global.application.sendNewYearDecorChanged()
+                }
+
+                state = state.copy(newYearDecor = action.enabled)
             }
             is AppSettingsAction.SetShowGroupIcons -> {
                 uiStore.showGroupIcons = action.enabled

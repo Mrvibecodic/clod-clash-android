@@ -9,6 +9,7 @@ data class AppSettingsPrefs(
     val profileErrorNotifications: Boolean,
     val profileUpdateNotifications: Boolean,
     val appUpdateNotifications: Boolean,
+    val newYearDecor: Boolean,
 ) {
     companion object {
         fun read(store: ServiceStore): AppSettingsPrefs = AppSettingsPrefs(
@@ -18,6 +19,7 @@ data class AppSettingsPrefs(
             profileErrorNotifications = store.notifyProfileErrors,
             profileUpdateNotifications = store.notifyProfileUpdates,
             appUpdateNotifications = store.notifyAppUpdates,
+            newYearDecor = store.newYearDecor,
         )
     }
 }

@@ -506,6 +506,8 @@
     <string name="clod_override_mode_shadowed">Для подписки «%1$s» во вкладке «Ещё» выбран «%2$s» — он главнее</string>
     <string name="clod_language_title">Язык</string>
     <string name="clod_language_system">Как в системе</string>
+    <string name="clod_new_year_title">Новогоднее оформление</string>
+    <string name="clod_new_year_summary">С 1 декабря по 31 января: значок в шторке, стартовый экран и украшения на Главной</string>
     <string name="clod_group_icons_title">Иконки групп</string>
     <string name="clod_group_icons_summary">Показывать значки из подписки рядом с названиями групп</string>
     <string name="clod_all_groups_home_title">Все группы на Главной</string>

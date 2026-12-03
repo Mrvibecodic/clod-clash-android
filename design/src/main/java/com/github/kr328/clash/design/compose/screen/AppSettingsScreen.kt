@@ -38,6 +38,7 @@ data class AppSettingsState(
     val autoRestart: Boolean = false,
     val darkMode: Int = 0,
     val language: Int = 0,
+    val newYearDecor: Boolean = true,
     val showGroupIcons: Boolean = true,
     val showAllGroupsOnHome: Boolean = false,
     val hideAppIcon: Boolean = false,
@@ -70,6 +71,7 @@ sealed interface AppSettingsAction {
     data class SetAutoRestart(val enabled: Boolean) : AppSettingsAction
     data class SetDarkMode(val index: Int) : AppSettingsAction
     data class SetLanguage(val index: Int) : AppSettingsAction
+    data class SetNewYearDecor(val enabled: Boolean) : AppSettingsAction
     data class SetShowGroupIcons(val enabled: Boolean) : AppSettingsAction
     data class SetShowAllGroupsOnHome(val enabled: Boolean) : AppSettingsAction
     data class SetHideAppIcon(val enabled: Boolean) : AppSettingsAction
@@ -136,6 +138,13 @@ fun AppSettingsScreen(
                 ),
                 selectedIndex = state.language,
                 onSelect = { onAction(AppSettingsAction.SetLanguage(it)) },
+            )
+            SwitchRow(
+                title = stringResource(R.string.clod_new_year_title),
+                subtitle = stringResource(R.string.clod_new_year_summary),
+                icon = painterResource(R.drawable.ic_snowflake),
+                checked = state.newYearDecor,
+                onCheckedChange = { onAction(AppSettingsAction.SetNewYearDecor(it)) },
             )
             SwitchRow(
                 title = stringResource(R.string.clod_group_icons_title),

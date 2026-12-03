@@ -517,6 +517,8 @@
     <string name="clod_override_mode_shadowed">“%2$s” is chosen for the “%1$s” subscription on the More tab — it takes precedence</string>
     <string name="clod_language_title">Language</string>
     <string name="clod_language_system">System default</string>
+    <string name="clod_new_year_title">New Year look</string>
+    <string name="clod_new_year_summary">From December 1 to January 31: status bar icon, splash screen and Home decorations</string>
     <string name="clod_group_icons_title">Group icons</string>
     <string name="clod_group_icons_summary">Show icons provided by the subscription next to group names</string>
     <string name="clod_all_groups_home_title">All groups on Home</string>
