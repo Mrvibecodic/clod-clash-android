@@ -1828,9 +1828,12 @@ class MainActivity : BaseActivity<MainDesign>() {
         private const val KEY_APPS_PROMPT = "apps_prompt"
     }
 
-    // Стартовый экран система запоминает и показывает со следующего запуска
+    // Главная украшается по тумблеру и своим часам; стартовый экран система
+    // запоминает и показывает со следующего запуска
     private suspend fun MainDesign.applyNewYear() {
         val enabled = ServiceSettings.access { newYearDecor }
+
+        setNewYearDecor(enabled)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val wanted = if (newYearDecor(enabled, System.currentTimeMillis())) 1 else 0

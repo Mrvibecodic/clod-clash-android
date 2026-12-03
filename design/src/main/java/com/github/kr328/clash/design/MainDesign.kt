@@ -427,6 +427,12 @@ class MainDesign(
         }
     }
 
+    suspend fun setNewYearDecor(enabled: Boolean) {
+        withContext(Dispatchers.Main) {
+            state = state.copy(newYearDecor = enabled)
+        }
+    }
+
     suspend fun setGroupIcons(icons: Map<String, String>) {
         withContext(Dispatchers.Main) {
             state = state.copy(servers = state.servers.copy(icons = icons))

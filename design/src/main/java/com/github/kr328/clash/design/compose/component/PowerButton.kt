@@ -60,7 +60,7 @@ enum class ConnectionStatus {
 
 private const val FACE_HIGHLIGHT = 0.22f
 
-private val POWER_DIAMETER = 134.dp
+internal val POWER_DIAMETER = 134.dp
 
 internal fun powerFaceCenter(accent: Color, dark: Boolean): Color =
     lerp(accent, if (dark) Color.White else Color.Black, FACE_HIGHLIGHT)

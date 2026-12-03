@@ -85,10 +85,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -102,6 +105,7 @@ import androidx.compose.ui.unit.dp
 import com.github.kr328.clash.common.compat.isTelevision
 import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.log.Log
+import com.github.kr328.clash.common.util.newYearDecor
 import com.github.kr328.clash.core.model.ProfileMode
 import com.github.kr328.clash.core.model.ProviderValues
 import com.github.kr328.clash.core.model.Proxy
@@ -113,16 +117,22 @@ import com.github.kr328.clash.design.compose.component.ConfirmDialog
 import com.github.kr328.clash.design.compose.component.ConnectionStatus
 import com.github.kr328.clash.design.compose.component.FreezePill
 import com.github.kr328.clash.design.compose.component.FreezeSheet
+import com.github.kr328.clash.design.compose.component.NewYearAnchors
+import com.github.kr328.clash.design.compose.component.NewYearBackdrop
 import com.github.kr328.clash.design.compose.component.NoServersCard
 import com.github.kr328.clash.design.compose.component.DelayPill
 import com.github.kr328.clash.design.compose.component.Pill
 import com.github.kr328.clash.design.compose.component.PingBounds
 import com.github.kr328.clash.design.compose.component.pingBounds
+import com.github.kr328.clash.design.compose.component.POWER_DIAMETER
 import com.github.kr328.clash.design.compose.component.PowerButton
 import com.github.kr328.clash.design.compose.component.RadioOption
 import com.github.kr328.clash.design.compose.component.SectionHeader
 import com.github.kr328.clash.design.compose.component.SelectorRow
+import com.github.kr328.clash.design.compose.component.SnowCap
 import com.github.kr328.clash.design.compose.component.SyncIconButton
+import com.github.kr328.clash.design.compose.component.newYearHat
+import com.github.kr328.clash.design.compose.component.newYearSnowCap
 import com.github.kr328.clash.design.compose.component.noServersReason
 import com.github.kr328.clash.design.compose.component.rememberGroupIcon
 import com.github.kr328.clash.design.compose.component.rememberImage
@@ -266,6 +276,8 @@ data class MainScreenState(
     // Приложения идут мимо VPN (null — ещё не известно) и лист об этом
     val appsBypass: Boolean? = null,
     val appsPrompt: Boolean = false,
+    // Тумблер «Новогоднее оформление»; сезон — по часам экрана
+    val newYearDecor: Boolean = false,
 ) {
     val mode: TunnelState.Mode
         get() = effectiveMode(profileMode)
@@ -617,150 +629,200 @@ private fun HomeTab(
         label = "homeExpansion",
     )
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-    ) {
-        MainHeader(
-            active = state.active,
-            updatingUuids = state.subscriptions.updatingUuids,
-            onAction = onAction,
-        )
+    val clock = LocalClock.current
+    val decor = remember(state.newYearDecor, clock) { newYearDecor(state.newYearDecor, clock) }
+    val scroll = rememberScrollState()
+    val anchors = remember { NewYearAnchors() }
+    val powerRadius = with(LocalDensity.current) { POWER_DIAMETER.toPx() / 2f }
+    val hat = if (decor) {
+        val painter = painterResource(R.drawable.ic_new_year_hat)
 
-        state.active?.let { active ->
-            PanelBanner(active, state.dismissedPromo, onAction)
+        remember(painter) { Modifier.newYearHat(painter) }
+    } else {
+        Modifier
+    }
 
-            ActiveSubscriptionCard(
-                item = active,
-                showActions = noServersReason(active.profile, active.panel, active.panelNow()) == null,
-                onAction = onAction,
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (decor) {
+            NewYearBackdrop(
+                visible = state.selectedTab == MainTab.Home,
+                maxColumnWidth = CONTENT_MAX_WIDTH,
+                scroll = { scroll.value },
+                anchors = anchors,
             )
         }
-
-        Spacer(Modifier.height((40 - 16 * expansion).dp))
 
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scroll)
+                .padding(horizontal = 16.dp),
         ) {
-            SessionPowerButton(
-                status = state.status,
-                intent = toggleIntent(state.status),
-                connected = connected,
-                session = session,
-                onClick = { onAction(MainAction.ToggleStatus) },
-                modifier = Modifier.focusRequester(powerFocus),
+            MainHeader(
+                active = state.active,
+                updatingUuids = state.subscriptions.updatingUuids,
+                onAction = onAction,
             )
-            Spacer(Modifier.height(16.dp))
-            StatusPill(state.status)
-            if (!connected) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = stringResource(
-                        if (state.status == ConnectionStatus.Connecting) {
-                            startupStageText(state.startupStage)
-                        } else {
-                            R.string.clod_tap_to_connect
-                        },
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
+
+            state.active?.let { active ->
+                PanelBanner(
+                    active,
+                    state.dismissedPromo,
+                    onAction,
+                    modifier = if (decor) Modifier.newYearSnowCap(SnowCap.Banner) else Modifier,
                 )
-            }
-            if (connected) {
-                SessionTraffic(session)
-            }
-            if (connected && state.restartedBySystem) {
-                SessionNote(stringResource(R.string.clod_session_restarted))
-            }
-            if (connected && state.systemProxyRefused) {
-                SessionNote(stringResource(R.string.clod_session_proxy_refused))
-            }
-        }
 
-        if (state.appsBypass == true && !state.appsSheetShown) {
-            Spacer(Modifier.height(16.dp))
-            AppsBypassCard(onAction)
-        }
-
-        Spacer(Modifier.height(28.dp))
-
-        state.active?.let { active ->
-            AnimatedVisibility(
-                visible = !connected,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-            ) {
-                Column {
-                    QuotaCards(active)
-                    Spacer(Modifier.height(12.dp))
-                }
-            }
-        }
-
-        val panel = state.active?.panel
-        val hides: (String) -> Boolean = remember(panel) { { name -> panel?.hides(name) == true } }
-        val noServers = state.active?.let { noServersReason(it.profile, it.panel, it.panelNow()) } != null
-        val route = remember(state.mode, state.servers, panel, noServers) {
-            // Панель отобрала серверы (лимит устройств, истёкшая): выбранный
-            // узел — её заглушка или прежний сервер, трафик через него не идёт
-            when (val route = homeRoute(state.mode, state.servers.groups, state.servers.main, state.servers.readOnly, hides)) {
-                is HomeRoute.Server -> if (noServers) HomeRoute.Blocked(route.group) else route
-                else -> route
-            }
-        }
-
-        // Пока туннель загружает другую подписку, её узел ещё не везёт трафик
-        HomeRouteRow(
-            route = route,
-            label = stringResource(
-                if (connected && !state.servers.loading) {
-                    R.string.clod_home_connected_to
-                } else {
-                    R.string.clod_home_selected_server
-                },
-            ),
-            leading = painterResource(R.drawable.ic_nav_servers),
-            groups = state.servers.groups,
-            marksOnly = state.active?.panel?.disablePing == true,
-            pingBounds = state.active?.panel.pingBounds(),
-            freeze = state.servers.freeze,
-            onAction = onAction,
-        )
-
-        if (state.servers.allOnHome) {
-            val extras = remember(state.mode, state.servers, hides, noServers) {
-                if (noServers) emptyList() else homeExtras(state.mode, state.servers.groups, state.servers.main, state.servers.readOnly, hides)
-            }
-
-            extras.forEach { route ->
-                val group = when (route) {
-                    is HomeRoute.Server -> route.group
-                    is HomeRoute.Bypass -> route.group
-                    else -> return@forEach
-                }
-                val icon = rememberGroupIcon(state.servers.icons[group])
-                val iconPainter = remember(icon) { icon?.let(::BitmapPainter) }
-
-                Spacer(Modifier.height(8.dp))
-
-                HomeRouteRow(
-                    route = route,
-                    label = group.bidiIsolated(),
-                    leading = iconPainter ?: painterResource(R.drawable.ic_nav_servers),
-                    groups = state.servers.groups,
-                    marksOnly = state.active?.panel?.disablePing == true,
-                    pingBounds = state.active?.panel.pingBounds(),
-                    freeze = state.servers.freeze,
+                ActiveSubscriptionCard(
+                    item = active,
+                    showActions = noServersReason(active.profile, active.panel, active.panelNow()) == null,
                     onAction = onAction,
                 )
             }
-        }
 
-        Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height((40 - 16 * expansion).dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (decor) {
+                            Modifier.onPlaced { anchors.buttonCenter = it.positionInParent().y + powerRadius }
+                        } else {
+                            Modifier
+                        },
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                SessionPowerButton(
+                    status = state.status,
+                    intent = toggleIntent(state.status),
+                    connected = connected,
+                    session = session,
+                    onClick = { onAction(MainAction.ToggleStatus) },
+                    modifier = Modifier
+                        .focusRequester(powerFocus)
+                        .then(hat),
+                )
+                Spacer(Modifier.height(16.dp))
+                StatusPill(state.status)
+                if (!connected) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(
+                            if (state.status == ConnectionStatus.Connecting) {
+                                startupStageText(state.startupStage)
+                            } else {
+                                R.string.clod_tap_to_connect
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                if (connected) {
+                    SessionTraffic(session)
+                }
+                if (connected && state.restartedBySystem) {
+                    SessionNote(stringResource(R.string.clod_session_restarted))
+                }
+                if (connected && state.systemProxyRefused) {
+                    SessionNote(stringResource(R.string.clod_session_proxy_refused))
+                }
+            }
+
+            if (state.appsBypass == true && !state.appsSheetShown) {
+                Spacer(Modifier.height(16.dp))
+                AppsBypassCard(onAction)
+            }
+
+            Spacer(Modifier.height(28.dp))
+
+            state.active?.let { active ->
+                AnimatedVisibility(
+                    visible = !connected,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    Column {
+                        QuotaCards(active)
+                        Spacer(Modifier.height(12.dp))
+                    }
+                }
+            }
+
+            val panel = state.active?.panel
+            val hides: (String) -> Boolean = remember(panel) { { name -> panel?.hides(name) == true } }
+            val noServers = state.active?.let { noServersReason(it.profile, it.panel, it.panelNow()) } != null
+            val route = remember(state.mode, state.servers, panel, noServers) {
+                // Панель отобрала серверы (лимит устройств, истёкшая): выбранный
+                // узел — её заглушка или прежний сервер, трафик через него не идёт
+                when (val route = homeRoute(state.mode, state.servers.groups, state.servers.main, state.servers.readOnly, hides)) {
+                    is HomeRoute.Server -> if (noServers) HomeRoute.Blocked(route.group) else route
+                    else -> route
+                }
+            }
+
+            // Пока туннель загружает другую подписку, её узел ещё не везёт трафик
+            HomeRouteRow(
+                route = route,
+                label = stringResource(
+                    if (connected && !state.servers.loading) {
+                        R.string.clod_home_connected_to
+                    } else {
+                        R.string.clod_home_selected_server
+                    },
+                ),
+                leading = painterResource(R.drawable.ic_nav_servers),
+                groups = state.servers.groups,
+                marksOnly = state.active?.panel?.disablePing == true,
+                pingBounds = state.active?.panel.pingBounds(),
+                freeze = state.servers.freeze,
+                onAction = onAction,
+                modifier = if (decor) Modifier.newYearSnowCap(SnowCap.Card) else Modifier,
+            )
+
+            if (state.servers.allOnHome) {
+                val extras = remember(state.mode, state.servers, hides, noServers) {
+                    if (noServers) emptyList() else homeExtras(state.mode, state.servers.groups, state.servers.main, state.servers.readOnly, hides)
+                }
+
+                extras.forEach { route ->
+                    val group = when (route) {
+                        is HomeRoute.Server -> route.group
+                        is HomeRoute.Bypass -> route.group
+                        else -> return@forEach
+                    }
+                    val icon = rememberGroupIcon(state.servers.icons[group])
+                    val iconPainter = remember(icon) { icon?.let(::BitmapPainter) }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    HomeRouteRow(
+                        route = route,
+                        label = group.bidiIsolated(),
+                        leading = iconPainter ?: painterResource(R.drawable.ic_nav_servers),
+                        groups = state.servers.groups,
+                        marksOnly = state.active?.panel?.disablePing == true,
+                        pingBounds = state.active?.panel.pingBounds(),
+                        freeze = state.servers.freeze,
+                        onAction = onAction,
+                    )
+                }
+            }
+
+            Spacer(
+                Modifier
+                    .height(24.dp)
+                    .then(
+                        if (decor) {
+                            Modifier.onPlaced { anchors.contentEnd = it.positionInParent().y + it.size.height }
+                        } else {
+                            Modifier
+                        },
+                    ),
+            )
+        }
     }
 }
 
@@ -774,6 +836,7 @@ private fun HomeRouteRow(
     pingBounds: PingBounds,
     freeze: Map<String, String>,
     onAction: (MainAction) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     if (route is HomeRoute.Direct) {
         SelectorRow(
@@ -781,6 +844,7 @@ private fun HomeRouteRow(
             value = stringResource(R.string.clod_home_direct),
             leading = painterResource(R.drawable.ic_baseline_vpn_lock),
             onClick = { onAction(MainAction.SelectTab(MainTab.More)) },
+            modifier = modifier,
         )
 
         return
@@ -798,6 +862,7 @@ private fun HomeRouteRow(
     val mark = (route as? HomeRoute.Server)?.name?.let { freeze[it] }
 
     SelectorRow(
+        modifier = modifier,
         label = label,
         value = when (route) {
             is HomeRoute.Server -> (route.title ?: stringResource(R.string.proxy)).bidiIsolated()
@@ -1182,7 +1247,12 @@ private const val COLLAPSED_NOTICE_LINES = 6
 private const val COLLAPSED_PROMO_LINES = 2
 
 @Composable
-private fun PanelBanner(active: SubscriptionItem, dismissedPromo: String, onAction: (MainAction) -> Unit) {
+private fun PanelBanner(
+    active: SubscriptionItem,
+    dismissedPromo: String,
+    onAction: (MainAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val panel = active.panel ?: return
     val fingerprint = remember(panel.promo) { promoFingerprint(panel.promo) }
     val promo = panel.promo.takeIf { it.isNotBlank() && fingerprint != dismissedPromo }.orEmpty()
@@ -1190,7 +1260,7 @@ private fun PanelBanner(active: SubscriptionItem, dismissedPromo: String, onActi
 
     if (panel.announce.isBlank() && promo.isBlank() && reason == null) return
 
-    Column(modifier = Modifier.padding(bottom = 4.dp)) {
+    Column(modifier = modifier.padding(bottom = 4.dp)) {
         if (reason != null) {
             NoServersCard(
                 reason = reason,

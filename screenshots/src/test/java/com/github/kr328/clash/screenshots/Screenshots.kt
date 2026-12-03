@@ -63,6 +63,7 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import com.github.kr328.clash.service.R as ServiceR
+import com.github.kr328.clash.common.util.newYearSeason
 
 private const val HOUR_MILLIS = 60 * 60 * 1000L
 private const val DAY_MILLIS = 24 * HOUR_MILLIS
@@ -249,6 +250,10 @@ private fun appIcon(label: String, color: Long): Drawable {
     return BitmapDrawable(RuntimeEnvironment.getApplication().resources, bitmap)
 }
 
+// Сроки подписок в примерах — от текущего времени: вне сезона часы экрана
+// переводятся на 20 декабря
+private val NEW_YEAR_CLOCK = System.currentTimeMillis().takeIf { newYearSeason(it) } ?: 1_797_768_000_000L
+
 private const val NOTES = """### Что нового
 - Подключение после смены Wi-Fi на мобильную сеть восстанавливается быстрее
 - Список серверов обновляется сразу после обновления подписки
@@ -327,6 +332,34 @@ class Screenshots {
     @Test
     fun connectedDark() = shoot("connected-dark", dark = true) {
         MainScreen(state = state(status = ConnectionStatus.Connected), onAction = {}, session = { session(SESSION_SECONDS) })
+    }
+
+    @Test
+    fun homeNewYear() = shoot("home-newyear") {
+        MainScreen(state = state().copy(newYearDecor = true, clock = NEW_YEAR_CLOCK), onAction = {})
+    }
+
+    @Test
+    fun homeNewYearDark() = shoot("home-newyear-dark", dark = true) {
+        MainScreen(state = state().copy(newYearDecor = true, clock = NEW_YEAR_CLOCK), onAction = {})
+    }
+
+    @Test
+    fun connectedNewYear() = shoot("connected-newyear") {
+        MainScreen(
+            state = state(status = ConnectionStatus.Connected).copy(newYearDecor = true, clock = NEW_YEAR_CLOCK),
+            onAction = {},
+            session = { session(SESSION_SECONDS) },
+        )
+    }
+
+    @Test
+    fun connectedNewYearDark() = shoot("connected-newyear-dark", dark = true) {
+        MainScreen(
+            state = state(status = ConnectionStatus.Connected).copy(newYearDecor = true, clock = NEW_YEAR_CLOCK),
+            onAction = {},
+            session = { session(SESSION_SECONDS) },
+        )
     }
 
     @Test
