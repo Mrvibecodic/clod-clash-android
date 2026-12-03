@@ -3,6 +3,7 @@ package com.github.kr328.clash
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Resources
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
@@ -16,6 +17,7 @@ import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.remote.Remote
 import com.github.kr328.clash.remote.StatusClient
 import com.github.kr328.clash.common.util.Redact
+import com.github.kr328.clash.common.util.newYearDecor
 import com.github.kr328.clash.service.util.humanizeSetFailure
 import com.github.kr328.clash.util.withAppLocale
 import com.github.kr328.clash.common.util.intent
@@ -346,6 +348,9 @@ class MainActivity : BaseActivity<MainDesign>() {
                             // остановившаяся, не показывается «Подключено»; ожидание
                             // остановки само сверится с ней по таймауту
                             startRequestedAt = null
+
+                            // Отдельно: сбой чтения тумблера не лишает экран перечитывания
+                            work.trySend { design.applyNewYear() }
 
                             work.trySend {
                                 val first = firstFetch.also { firstFetch = null }
@@ -1821,6 +1826,21 @@ class MainActivity : BaseActivity<MainDesign>() {
         private const val KEY_PROVIDER_VALUES_PENDING = "provider_values_pending"
         private const val KEY_RELIABILITY_PROMPT = "reliability_prompt"
         private const val KEY_APPS_PROMPT = "apps_prompt"
+    }
+
+    // Стартовый экран система запоминает и показывает со следующего запуска
+    private suspend fun MainDesign.applyNewYear() {
+        val enabled = ServiceSettings.access { newYearDecor }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val wanted = if (newYearDecor(enabled, System.currentTimeMillis())) 1 else 0
+
+            if (uiStore.splashThemeApplied != wanted) {
+                splashScreen.setSplashScreenTheme(if (wanted == 1) R.style.BootstrapTheme_NewYear else Resources.ID_NULL)
+
+                uiStore.splashThemeApplied = wanted
+            }
+        }
     }
 
     private var sessionStartedAt: Long = 0

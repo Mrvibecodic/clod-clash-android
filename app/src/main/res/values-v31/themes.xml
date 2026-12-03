@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Имя запоминает система (setSplashScreenTheme): не переименовывать и не удалять -->
+    <style name="BootstrapTheme.NewYear" parent="BootstrapTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_newyear</item>
+    </style>
+</resources>

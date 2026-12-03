@@ -78,6 +78,13 @@ class UiStore(context: Context) {
         defaultValue = false,
     )
 
+    // Какой стартовый экран последним отдан системе (-1 — неизвестно, 0 — обычный,
+    // 1 — новогодний): факт о системе, а не настройка — при сбросе не стирается
+    var splashThemeApplied: Int by store.int(
+        key = "splash_theme_applied",
+        defaultValue = -1,
+    )
+
     var notificationsSnoozedAt: Long by store.long(
         key = "notifications_snoozed_at",
         defaultValue = 0L,
