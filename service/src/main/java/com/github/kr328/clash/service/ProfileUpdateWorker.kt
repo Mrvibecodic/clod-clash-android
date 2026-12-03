@@ -29,6 +29,7 @@ import com.github.kr328.clash.service.util.UpdateFailures
 import com.github.kr328.clash.service.util.UpdateSchedule
 import com.github.kr328.clash.service.util.displayProfileName
 import com.github.kr328.clash.service.util.humanizeUpdateFailure
+import com.github.kr328.clash.service.util.notificationIconNow
 import com.github.kr328.clash.service.freeze.FreezeChecks
 import com.github.kr328.clash.service.report.ClientReports
 import com.github.kr328.clash.service.util.sendProfileUpdateCompleted
@@ -230,7 +231,7 @@ class ProfileUpdateWorker(context: Context, parameters: WorkerParameters) :
             .setContentTitle(context.getString(R.string.profile_updating))
             .setContentText(name)
             .setColor(context.getColorCompat(R.color.color_clash))
-            .setSmallIcon(R.drawable.ic_logo_service)
+            .setSmallIcon(context.notificationIconNow())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setGroup(STATUS_CHANNEL)
@@ -258,7 +259,7 @@ class ProfileUpdateWorker(context: Context, parameters: WorkerParameters) :
 
         return NotificationCompat.Builder(context, channel)
             .setColor(context.getColorCompat(R.color.color_clash))
-            .setSmallIcon(R.drawable.ic_logo_service)
+            .setSmallIcon(context.notificationIconNow())
             .setOnlyAlertOnce(true)
             .setContentIntent(intent)
             .setAutoCancel(true)

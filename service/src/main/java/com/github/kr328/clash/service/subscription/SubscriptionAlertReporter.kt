@@ -16,6 +16,7 @@ import com.github.kr328.clash.service.data.ImportedDao
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.displayProfileName
 import com.github.kr328.clash.service.util.importedDir
+import com.github.kr328.clash.service.util.notificationIconNow
 import com.github.kr328.clash.service.util.profileDisplayName
 import com.github.kr328.clash.service.util.readPanelInfo
 import com.github.kr328.clash.service.util.readProfileJson
@@ -179,7 +180,7 @@ private fun Context.postAlert(uuid: UUID, id: Int, title: String, name: String) 
 
     val notification = NotificationCompat.Builder(this, ALERT_CHANNEL)
         .setColor(getColorCompat(R.color.color_clash))
-        .setSmallIcon(R.drawable.ic_logo_service)
+        .setSmallIcon(notificationIconNow())
         .setContentTitle(title)
         .setContentText(name)
         .setContentIntent(intent)

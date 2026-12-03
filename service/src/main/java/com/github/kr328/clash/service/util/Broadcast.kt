@@ -76,6 +76,10 @@ fun Context.sendTunStackChanged() {
     sendBroadcastSelf(Intent(Intents.ACTION_TUN_STACK_CHANGED))
 }
 
+fun Context.sendNewYearDecorChanged() {
+    sendBroadcastSelf(Intent(Intents.ACTION_NEW_YEAR_DECOR_CHANGED))
+}
+
 fun Context.sendOverrideChanged() {
     val intent = Intent(Intents.ACTION_OVERRIDE_CHANGED)
 

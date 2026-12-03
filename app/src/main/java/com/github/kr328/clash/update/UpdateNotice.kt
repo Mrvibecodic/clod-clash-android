@@ -22,6 +22,7 @@ import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.service.StatusProvider
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.activeLocalProxyPort
+import com.github.kr328.clash.service.util.notificationIconNow
 import com.github.kr328.clash.service.util.withStoredLocale
 import com.github.kr328.clash.store.AppStore
 import kotlinx.coroutines.Dispatchers
@@ -129,7 +130,7 @@ object UpdateNotice {
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(ServiceR.drawable.ic_logo_service)
+            .setSmallIcon(context.notificationIconNow())
             .setColor(context.getColorCompat(ServiceR.color.color_clash))
             .setContentTitle(context.getString(title, version))
             .setContentText(context.getString(DesignR.string.clod_update_notify_text))

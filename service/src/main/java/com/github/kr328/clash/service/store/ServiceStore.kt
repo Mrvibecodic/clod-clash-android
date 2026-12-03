@@ -174,6 +174,11 @@ class ServiceStore(context: Context) {
         defaultValue = false
     )
 
+    var newYearDecor by store.boolean(
+        key = "new_year_decor",
+        defaultValue = true
+    )
+
     fun reset() {
         enableHwid = true
         resetConnectionsOnNetworkChange = true
@@ -191,6 +196,7 @@ class ServiceStore(context: Context) {
         tunStackMode = TUN_STACK_AUTO
         dynamicNotification = false
         keepAwake = false
+        newYearDecor = true
         appLocale = ""
     }
 

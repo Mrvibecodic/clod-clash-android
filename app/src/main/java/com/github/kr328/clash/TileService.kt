@@ -13,11 +13,14 @@ import androidx.annotation.RequiresApi
 import com.github.kr328.clash.common.compat.registerReceiverCompat
 import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.constants.Permissions
+import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.remote.Remote
 import com.github.kr328.clash.remote.StatusClient
 import com.github.kr328.clash.util.startClashService
 import com.github.kr328.clash.service.R
+import com.github.kr328.clash.service.util.newYearIconNow
+import com.github.kr328.clash.service.util.notificationIcon
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,6 +34,8 @@ class TileService : TileService() {
     private var currentProfile = ""
     private var clashRunning = false
     private var clashStarting = false
+    // null — ещё не прочитано: значок плитки остаётся прежним
+    private var newYear: Boolean? = null
 
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private var refreshing: Job? = null
@@ -108,9 +113,19 @@ class TileService : TileService() {
         refreshing?.cancel()
 
         refreshing = scope.launch {
-            val status = withContext(Dispatchers.IO) {
-                StatusClient(this@TileService).status()
+            val (status, season) = withContext(Dispatchers.IO) {
+                val season = try {
+                    newYearIconNow()
+                } catch (e: Exception) {
+                    Log.w("Tile: read new year decor: $e", e)
+
+                    null
+                }
+
+                StatusClient(this@TileService).status() to season
             }
+
+            season?.let { newYear = it }
 
             if (updateRunning) {
                 clashRunning = status.running
@@ -137,7 +152,7 @@ class TileService : TileService() {
         else
             currentProfile
 
-        tile.icon = Icon.createWithResource(this, R.drawable.ic_logo_service)
+        newYear?.let { tile.icon = Icon.createWithResource(this, notificationIcon(it)) }
 
         tile.updateTile()
     }

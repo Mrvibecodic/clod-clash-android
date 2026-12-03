@@ -15,6 +15,8 @@ import com.github.kr328.clash.core.util.trafficDownload
 import com.github.kr328.clash.core.util.trafficUpload
 import com.github.kr328.clash.service.R
 import com.github.kr328.clash.service.StatusProvider
+import com.github.kr328.clash.service.util.newYearIconNow
+import com.github.kr328.clash.service.util.notificationIcon
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.select
@@ -29,6 +31,8 @@ class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
 
     private var shown: Notification? = null
 
+    private var newYear = service.newYearIconNow()
+
     private fun update() {
         val now = Clash.queryTrafficNow()
         val total = Clash.queryTrafficTotal()
@@ -39,6 +43,7 @@ class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
         val downloaded = total.trafficDownload()
 
         val notification = builder
+            .setSmallIcon(notificationIcon(newYear))
             .setContentText(
                 service.getString(
                     R.string.clash_notification_content,
@@ -70,11 +75,38 @@ class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
             addAction(Intents.ACTION_PROFILE_LOADED)
         }
 
+        val decorChanged = receiveBroadcast(capacity = Channel.CONFLATED) {
+            addAction(Intents.ACTION_NEW_YEAR_DECOR_CHANGED)
+        }
+
         val ticker = ticker(TimeUnit.SECONDS.toMillis(1))
         val guard = ticker(StaticNotificationModule.STATUS_GUARD_MS)
         val restored = StaticNotificationModule.StatusGuard(service)
 
         var failing = false
+
+        fun refresh() {
+            try {
+                update()
+
+                failing = false
+            } catch (e: Exception) {
+                if (!failing) Log.w("Update status notification: $e", e)
+
+                failing = true
+            }
+        }
+
+        // Уже показанное уведомление меняет значок и при погашенном экране
+        fun refreshIcon() {
+            val season = service.newYearIconNow()
+
+            if (season == newYear) return
+
+            newYear = season
+
+            if (shown != null) refresh()
+        }
 
         try {
             while (true) {
@@ -90,20 +122,17 @@ class DynamicNotificationModule(service: Service) : Module<Unit>(service) {
                     profileLoaded.onReceive {
                         builder.setContentTitle(StatusProvider.currentProfile ?: service.getString(R.string.launch_name))
                     }
+                    decorChanged.onReceive {
+                        refreshIcon()
+                    }
                     guard.onReceive {
+                        refreshIcon()
+
                         shown?.let(restored::check)
                     }
                     if (shouldUpdate) {
                         ticker.onReceive {
-                            try {
-                                update()
-
-                                failing = false
-                            } catch (e: Exception) {
-                                if (!failing) Log.w("Update status notification: $e", e)
-
-                                failing = true
-                            }
+                            refresh()
                         }
                     }
                 }

@@ -23,6 +23,9 @@ import com.github.kr328.clash.common.util.ticker
 import com.github.kr328.clash.service.R
 import com.github.kr328.clash.service.ServiceLog
 import com.github.kr328.clash.service.StatusProvider
+import com.github.kr328.clash.service.util.newYearIconNow
+import com.github.kr328.clash.service.util.notificationIcon
+import com.github.kr328.clash.service.util.notificationIconNow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.select
@@ -37,17 +40,23 @@ class StaticNotificationModule(service: Service) : Module<Unit>(service) {
             addAction(Intents.ACTION_CLASH_STARTED)
         }
 
+        val decorChanged = receiveBroadcast(capacity = Channel.CONFLATED) {
+            addAction(Intents.ACTION_NEW_YEAR_DECOR_CHANGED)
+        }
+
         val guard = ticker(STATUS_GUARD_MS)
         val restored = StatusGuard(service)
 
         // Заново запущенный модуль застаёт уже поднявшуюся сессию
         var ready = StatusProvider.serviceReady
         var shown: Notification? = null
+        var newYear = service.newYearIconNow()
 
         fun post() {
             val profileName = StatusProvider.currentProfile ?: service.getString(R.string.launch_name)
 
             val notification = builder
+                .setSmallIcon(notificationIcon(newYear))
                 .setContentTitle(profileName)
                 .setContentText(service.getText(if (ready) R.string.running else R.string.loading))
                 .build()
@@ -63,6 +72,17 @@ class StaticNotificationModule(service: Service) : Module<Unit>(service) {
             }
         }
 
+        // Сезон начался или кончился, пока служба работает, или переключили тумблер
+        fun refreshIcon() {
+            val season = service.newYearIconNow()
+
+            if (season == newYear) return
+
+            newYear = season
+
+            if (shown != null) post()
+        }
+
         try {
             if (ready) post()
 
@@ -75,7 +95,12 @@ class StaticNotificationModule(service: Service) : Module<Unit>(service) {
 
                         post()
                     }
+                    decorChanged.onReceive {
+                        refreshIcon()
+                    }
                     guard.onReceive {
+                        refreshIcon()
+
                         shown?.let(restored::check)
                     }
                 }
@@ -163,7 +188,7 @@ class StaticNotificationModule(service: Service) : Module<Unit>(service) {
 
         fun ongoingBuilder(service: Service, stopRequestCode: Int): NotificationCompat.Builder {
             return NotificationCompat.Builder(service, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_logo_service)
+                .setSmallIcon(service.notificationIconNow())
                 .setOngoing(true)
                 .setColor(service.getColorCompat(R.color.color_clash))
                 .setOnlyAlertOnce(true)
@@ -200,7 +225,7 @@ class StaticNotificationModule(service: Service) : Module<Unit>(service) {
         fun notifyRejectedNotification(service: Service): Boolean {
             val notification =
                 NotificationCompat.Builder(service, CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_logo_service)
+                    .setSmallIcon(service.notificationIconNow())
                     .setColor(service.getColorCompat(R.color.color_clash))
                     .setOnlyAlertOnce(true)
                     .setShowWhen(false)
@@ -225,7 +250,7 @@ class StaticNotificationModule(service: Service) : Module<Unit>(service) {
 
             val notification =
                 NotificationCompat.Builder(service, STOP_CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_logo_service)
+                    .setSmallIcon(service.notificationIconNow())
                     .setColor(service.getColorCompat(R.color.color_clash))
                     .setAutoCancel(true)
                     // Звук — у канала, а каналов до Android 8 нет: там его даёт
