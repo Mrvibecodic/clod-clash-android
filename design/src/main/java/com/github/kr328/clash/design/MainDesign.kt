@@ -427,6 +427,12 @@ class MainDesign(
         }
     }
 
+    suspend fun setCompactGroups(enabled: Boolean) {
+        withContext(Dispatchers.Main) {
+            state = state.copy(servers = state.servers.copy(compactGroups = enabled))
+        }
+    }
+
     suspend fun setNewYearDecor(enabled: Boolean) {
         withContext(Dispatchers.Main) {
             state = state.copy(newYearDecor = enabled)

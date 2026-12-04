@@ -71,6 +71,7 @@ class AppSettingsDesign(
                 language = currentLanguage(),
                 newYearDecor = prefs.newYearDecor,
                 showGroupIcons = uiStore.showGroupIcons,
+                compactGroups = uiStore.compactGroups,
                 showAllGroupsOnHome = uiStore.showAllGroupsOnHome,
                 hideAppIcon = uiStore.hideAppIcon,
                 canHideAppIcon = canHideAppIcon,
@@ -166,6 +167,7 @@ class AppSettingsDesign(
                         language = 0,
                         newYearDecor = prefs.newYearDecor,
                         showGroupIcons = uiStore.showGroupIcons,
+                        compactGroups = uiStore.compactGroups,
                         showAllGroupsOnHome = uiStore.showAllGroupsOnHome,
                         hideAppIcon = false,
                         hideFromRecents = uiStore.hideFromRecents,
@@ -284,6 +286,11 @@ class AppSettingsDesign(
                 uiStore.showGroupIcons = action.enabled
 
                 state = state.copy(showGroupIcons = action.enabled)
+            }
+            is AppSettingsAction.SetCompactGroups -> {
+                uiStore.compactGroups = action.enabled
+
+                state = state.copy(compactGroups = action.enabled)
             }
             is AppSettingsAction.SetShowAllGroupsOnHome -> {
                 uiStore.showAllGroupsOnHome = action.enabled

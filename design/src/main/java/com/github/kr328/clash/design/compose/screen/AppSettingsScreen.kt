@@ -40,6 +40,7 @@ data class AppSettingsState(
     val language: Int = 0,
     val newYearDecor: Boolean = true,
     val showGroupIcons: Boolean = true,
+    val compactGroups: Boolean = false,
     val showAllGroupsOnHome: Boolean = false,
     val hideAppIcon: Boolean = false,
     val canHideAppIcon: Boolean = true,
@@ -73,6 +74,7 @@ sealed interface AppSettingsAction {
     data class SetLanguage(val index: Int) : AppSettingsAction
     data class SetNewYearDecor(val enabled: Boolean) : AppSettingsAction
     data class SetShowGroupIcons(val enabled: Boolean) : AppSettingsAction
+    data class SetCompactGroups(val enabled: Boolean) : AppSettingsAction
     data class SetShowAllGroupsOnHome(val enabled: Boolean) : AppSettingsAction
     data class SetHideAppIcon(val enabled: Boolean) : AppSettingsAction
     data class SetHideFromRecents(val enabled: Boolean) : AppSettingsAction
@@ -152,6 +154,13 @@ fun AppSettingsScreen(
                 icon = painterResource(R.drawable.ic_nav_servers),
                 checked = state.showGroupIcons,
                 onCheckedChange = { onAction(AppSettingsAction.SetShowGroupIcons(it)) },
+            )
+            SwitchRow(
+                title = stringResource(R.string.clod_compact_groups_title),
+                subtitle = stringResource(R.string.clod_compact_groups_summary),
+                icon = painterResource(R.drawable.ic_compact_groups),
+                checked = state.compactGroups,
+                onCheckedChange = { onAction(AppSettingsAction.SetCompactGroups(it)) },
             )
             SwitchRow(
                 title = stringResource(R.string.clod_all_groups_home_title),

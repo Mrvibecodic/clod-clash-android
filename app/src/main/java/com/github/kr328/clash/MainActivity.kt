@@ -1328,6 +1328,8 @@ class MainActivity : BaseActivity<MainDesign>() {
     private var globalBlockedReported: Boolean = false
 
     private suspend fun MainDesign.reloadProxyGroups(): Boolean {
+        setCompactGroups(uiStore.compactGroups)
+
         val running = clashRunning
         val snapshot = if (running) queryLiveGroupNames() ?: return false else ProxyGroupNames()
         val loaded = snapshot.profile?.let { runCatching { UUID.fromString(it) }.getOrNull() }

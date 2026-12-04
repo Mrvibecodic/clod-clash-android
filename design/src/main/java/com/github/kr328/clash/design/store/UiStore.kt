@@ -52,6 +52,11 @@ class UiStore(context: Context) {
         defaultValue = false
     )
 
+    var compactGroups: Boolean by store.boolean(
+        key = "compact_groups",
+        defaultValue = false
+    )
+
     var darkMode: DarkMode by store.enum(
         key = "dark_mode",
         defaultValue = DarkMode.Auto,
@@ -162,6 +167,7 @@ class UiStore(context: Context) {
             "dark_mode",
             "show_group_icons",
             "show_all_groups_on_home",
+            "compact_groups",
             HIDE_APP_ICON,
             "hide_from_recents",
             "allow_external_control",

@@ -521,6 +521,8 @@
     <string name="clod_new_year_summary">From December 1 to January 31: status bar icon, splash screen and Home decorations</string>
     <string name="clod_group_icons_title">Group icons</string>
     <string name="clod_group_icons_summary">Show icons provided by the subscription next to group names</string>
+    <string name="clod_compact_groups_title">Compact groups</string>
+    <string name="clod_compact_groups_summary">Groups on the Servers tab in one row with icons, without a drop-down list</string>
     <string name="clod_all_groups_home_title">All groups on Home</string>
     <string name="clod_all_groups_home_summary">Show the selected server of every group</string>
     <string name="clod_backup_export_title">Back up subscriptions</string>
