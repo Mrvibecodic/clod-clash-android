@@ -197,6 +197,7 @@ data class ServersState(
     val selected: Int = 0,
     val main: String? = null,
     val allOnHome: Boolean = false,
+    val compactGroups: Boolean = false,
     val testing: Boolean = false,
     val measuring: Int = 0,
     // Сколько из measuring уже измерено; 0 — хода замера не видно

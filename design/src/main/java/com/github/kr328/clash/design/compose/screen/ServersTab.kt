@@ -1,6 +1,10 @@
 package com.github.kr328.clash.design.compose.screen
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,40 +13,78 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.github.kr328.clash.common.compat.isTelevision
 import com.github.kr328.clash.design.R
+import com.github.kr328.clash.design.util.GroupLabel
 import com.github.kr328.clash.design.util.bidiIsolated
+import com.github.kr328.clash.design.util.compactChipText
+import com.github.kr328.clash.design.util.groupLabel
 import com.github.kr328.clash.design.util.measuringMinutes
 import com.github.kr328.clash.design.compose.component.NoServersCard
 import com.github.kr328.clash.design.compose.component.ProxyRow
@@ -55,6 +97,9 @@ import com.github.kr328.clash.design.compose.component.ToolbarSpinner
 import com.github.kr328.clash.design.compose.component.rememberGroupIcon
 import com.github.kr328.clash.design.model.BUILTIN_OUTBOUNDS
 import com.github.kr328.clash.design.model.proxySubtitle
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 
 @Composable
 fun ServersTab(
@@ -307,10 +352,10 @@ private fun GroupSelector(state: ServersState, onAction: (MainAction) -> Unit) {
 
     if (groups.size < 2) return
 
-    if (groups.size <= CHIP_GROUPS_LIMIT) {
-        ChipGroups(state = state, onAction = onAction)
-    } else {
-        DropdownGroups(state = state, onAction = onAction)
+    when {
+        state.compactGroups -> FittingGroups(state = state, onAction = onAction)
+        groups.size <= CHIP_GROUPS_LIMIT -> ChipGroups(state = state, onAction = onAction)
+        else -> DropdownGroups(state = state, onAction = onAction)
     }
 }
 
@@ -320,23 +365,231 @@ private fun ChipGroups(state: ServersState, onAction: (MainAction) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .chipStripScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = CHIP_STRIP_PADDING, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(CHIP_GAP),
     ) {
         state.groups.forEachIndexed { index, group ->
-            FilterChip(
+            GroupChip(
+                name = group.name,
+                icon = state.icons[group.name],
                 selected = index == state.selected,
                 onClick = { onAction(MainAction.SelectGroup(index)) },
-                label = {
-                    Text(
-                        text = group.name.bidiIsolated(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            )
+        }
+    }
+}
+
+@Composable
+private fun GroupChip(name: String, icon: String?, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(
+                text = name.bidiIsolated(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        leadingIcon = icon?.let {
+            { GroupIcon(url = it, size = 18.dp) }
+        },
+    )
+}
+
+// Все группы с названиями влезают в ширину — как обычные переключатели,
+// иначе каждая сжимается до кружка или короткой плашки
+@Composable
+private fun FittingGroups(state: ServersState, onAction: (MainAction) -> Unit) {
+    val names = state.groups.map { it.name }
+    // Тот же экземпляр, пока имена те же: замер задержек меняет группы, а пробу не трогает
+    val stableNames = remember(names) { names }
+
+    SubcomposeLayout(modifier = Modifier.fillMaxWidth()) { constraints ->
+        val needed = subcompose(FittingSlot.Probe) {
+            FullNamesProbe(names = stableNames, icons = state.icons)
+        }.sumOf { it.measure(Constraints()).width } + 2 * CHIP_STRIP_PADDING.roundToPx()
+
+        val fits = needed <= constraints.maxWidth
+        val placeables = subcompose(if (fits) FittingSlot.Full else FittingSlot.Compact) {
+            if (fits) {
+                ChipGroups(state = state, onAction = onAction)
+            } else {
+                CompactGroups(state = state, names = stableNames, onAction = onAction)
+            }
+        }.map { it.measure(constraints.copy(minHeight = 0)) }
+
+        layout(constraints.maxWidth, placeables.maxOfOrNull { it.height } ?: 0) {
+            placeables.forEach { it.place(0, 0) }
+        }
+    }
+}
+
+private enum class FittingSlot { Probe, Full, Compact }
+
+@Composable
+private fun FullNamesProbe(names: List<String>, icons: Map<String, String>) {
+    Row(
+        modifier = Modifier.clearAndSetSemantics { },
+        horizontalArrangement = Arrangement.spacedBy(CHIP_GAP),
+    ) {
+        names.forEach { name -> GroupChip(name = name, icon = icons[name], selected = false, onClick = {}) }
+    }
+}
+
+@Composable
+private fun CompactGroups(state: ServersState, names: List<String>, onAction: (MainAction) -> Unit) {
+    val scroll = rememberScrollState()
+    // Место групп в строке от её начала (с учётом письма справа налево)
+    val spans = remember { mutableStateMapOf<Int, IntRange>() }
+    val edge = with(LocalDensity.current) { CHIP_STRIP_PADDING.roundToPx() }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val television = LocalContext.current.let { remember(it) { it.isTelevision() } }
+    var shown by remember(names) { mutableStateOf(false) }
+
+    // Выбранная группа на виду: на вкладку приходят и с Главной. Только при
+    // смене выбора — догрузка значков и фокус пульта строку не дёргают
+    LaunchedEffect(names, state.selected) {
+        // Место берётся после раскладки: выбранная группа только что раскрылась
+        withFrameNanos { }
+
+        val span = snapshotFlow { spans[state.selected] }.filterNotNull().first()
+        val target = when {
+            span.first < scroll.value -> span.first
+            span.last + 2 * edge > scroll.value + scroll.viewportSize -> span.last + 2 * edge - scroll.viewportSize
+            else -> null
+        }
+
+        if (target != null) {
+            if (shown) scroll.animateScrollTo(target) else scroll.scrollTo(target)
+        }
+
+        shown = true
+    }
+
+    // Одинаковый кружок у нескольких групп их не различает — у таких видно название
+    val avatars = remember(names, state.icons) {
+        names.map { state.icons[it] ?: groupLabel(it).emoji }
+    }
+    val repeats = remember(avatars) { avatars.filterNotNull().groupingBy { it }.eachCount() }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .chipStripScroll(scroll)
+            .padding(horizontal = CHIP_STRIP_PADDING, vertical = 8.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(CHIP_GAP),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        state.groups.forEachIndexed { index, group ->
+            CompactGroupChip(
+                name = group.name,
+                icon = state.icons[group.name],
+                selected = index == state.selected,
+                unique = (repeats[avatars.getOrNull(index)] ?: 0) < 2,
+                tooltip = !television,
+                onClick = { onAction(MainAction.SelectGroup(index)) },
+                modifier = Modifier.onPlaced { placed ->
+                    val x = placed.positionInParent().x.roundToInt()
+                    val width = placed.size.width
+                    val start = if (rtl) (placed.parentLayoutCoordinates?.size?.width ?: 0) - x - width else x
+                    val span = start..start + width
+
+                    if (spans[index] != span) spans[index] = span
                 },
-                leadingIcon = state.icons[group.name]?.let { icon ->
-                    { GroupIcon(url = icon, size = 18.dp) }
-                },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CompactGroupChip(
+    name: String,
+    icon: String?,
+    selected: Boolean,
+    unique: Boolean,
+    tooltip: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val label = remember(name) { groupLabel(name) }
+    val bitmap = rememberGroupIcon(icon)
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+
+    // На ТВ название группы в фокусе видно и так, подсказка закрывала бы список
+    val text = compactChipText(name, label, avatar = bitmap != null || label.emoji != null, unique, expanded = selected || focused)
+
+    // Подсказка оборачивает группу своим узлом — место в строке меряет обёртка
+    Box(modifier = modifier) {
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+            tooltip = { PlainTooltip { Text(name.bidiIsolated()) } },
+            state = rememberTooltipState(),
+            enableUserInput = tooltip,
+        ) {
+            // Нажатие по кружку и так ловится в 48 dp, а запас ширины раздвигал бы кружки
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+                Surface(
+                    selected = selected,
+                    onClick = onClick,
+                    modifier = Modifier.semantics {
+                        role = Role.Tab
+                        contentDescription = name
+                    },
+                    shape = CircleShape,
+                    color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                    contentColor = if (selected) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    interactionSource = interaction,
+                ) {
+                    CompactGroupContent(label = label, bitmap = bitmap, text = text, wide = selected || focused)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactGroupContent(label: GroupLabel, bitmap: ImageBitmap?, text: String?, wide: Boolean) {
+    val avatar = bitmap != null || label.emoji != null
+    // Эмодзи — картинка в кружке: крупный шрифт системы его не раздувает
+    val emojiSize = with(LocalDensity.current) { 20.dp.toSp() }
+
+    Row(
+        modifier = Modifier
+            .heightIn(min = CHIP_HEIGHT)
+            .then(if (text == null) Modifier.size(CHIP_HEIGHT) else Modifier)
+            .padding(start = if (avatar) 6.dp else 14.dp, end = if (text == null) 6.dp else 14.dp)
+            .clearAndSetSemantics { },
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape),
+            )
+        } else if (label.emoji != null) {
+            Text(text = label.emoji, fontSize = emojiSize, lineHeight = emojiSize)
+        }
+        if (text != null) {
+            Text(
+                text = text.bidiIsolated(),
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = if (wide) 180.dp else 110.dp),
             )
         }
     }
@@ -397,3 +650,9 @@ private fun DropdownGroups(state: ServersState, onAction: (MainAction) -> Unit) 
 }
 
 private const val CHIP_GROUPS_LIMIT = 3
+
+private val CHIP_GAP = 8.dp
+
+private val CHIP_HEIGHT = 40.dp
+
+private val CHIP_STRIP_PADDING = 16.dp
