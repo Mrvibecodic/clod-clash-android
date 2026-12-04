@@ -812,17 +812,7 @@ private fun HomeTab(
                 }
             }
 
-            Spacer(
-                Modifier
-                    .height(24.dp)
-                    .then(
-                        if (decor) {
-                            Modifier.onPlaced { anchors.contentEnd = it.positionInParent().y + it.size.height }
-                        } else {
-                            Modifier
-                        },
-                    ),
-            )
+            Spacer(Modifier.height(24.dp))
         }
     }
 }

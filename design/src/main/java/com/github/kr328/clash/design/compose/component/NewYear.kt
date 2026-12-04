@@ -36,15 +36,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -52,12 +49,11 @@ import kotlinx.coroutines.delay
 import kotlin.math.floor
 import kotlin.math.sin
 
-// Где на Главной центр кнопки питания и конец содержимого (по вертикали, в
-// координатах прокручиваемого содержимого): пишет раскладка, читает только рисование
+// Где на Главной центр кнопки питания (по вертикали, в координатах прокручиваемого
+// содержимого): пишет раскладка, читает только рисование
 @Stable
 class NewYearAnchors {
     var buttonCenter by mutableFloatStateOf(Float.NaN)
-    var contentEnd by mutableFloatStateOf(Float.NaN)
 }
 
 // NaN — анимация стоит: всё светится ровно
@@ -183,8 +179,9 @@ fun Modifier.newYearSnowCap(cap: SnowCap): Modifier {
     }
 }
 
-// Слои позади содержимого вкладки. Статика (пейзаж) растром из кэша, мерцание —
-// в своём слое, чтобы не перерисовывать саму Главную
+// Слои позади содержимого вкладки. Пейзаж и звёзды стоят на месте, гирлянда едет с
+// содержимым. Статика (пейзаж) растром из кэша, мерцание — в своём слое, чтобы не
+// перерисовывать саму Главную
 @Composable
 fun NewYearBackdrop(
     visible: Boolean,
@@ -204,13 +201,7 @@ fun NewYearBackdrop(
             modifier = Modifier
                 .fillMaxSize()
                 .edgeFade(fadeEdges)
-                .drawBehind {
-                    drawSky(palette)
-
-                    val clip = sceneClip(anchors, scroll()) ?: return@drawBehind
-
-                    drawScene(palette, cache, clip)
-                },
+                .drawBehind { drawScene(palette, cache) },
         )
 
         Box(
@@ -229,25 +220,13 @@ fun NewYearBackdrop(
                         val center = anchors.buttonCenter
 
                         if (!center.isNaN()) {
-                            translate(size.width / 2f, center - offset) { drawButtonStars(palette, phase) }
-                        }
-
-                        val clip = sceneClip(anchors, scroll())
-
-                        if (clip != null && clip <= SKY_TOP) {
-                            val top = size.height - SCENE_HEIGHT.dp.toPx()
-
-                            clipRect(top = top + clip.dp.toPx()) {
-                                translate(0f, top) { drawSceneStars(palette, phase, size.width / SCENE_WIDTH.dp.toPx()) }
-                            }
+                            translate(size.width / 2f, center) { drawButtonStars(palette, phase) }
                         }
                     }
                 },
         )
     }
 }
-
-private const val SCENE_HEIGHT = 330f
 
 // Колонка уже окна (планшет): края украшений гаснут, а не обрываются
 private fun Modifier.edgeFade(fade: Boolean): Modifier =
@@ -271,56 +250,29 @@ private fun Modifier.edgeFade(fade: Boolean): Modifier =
         }
     }
 
-// Свободно меньше — пейзажа нет. Небо (луна, сани) — выше SCENE_SPLIT и пропадает
-// целиком, когда не помещается; земля (холмы, ёлки, домик) опускается вниз
-private const val SCENE_MIN_FREE = 120f
-private const val SCENE_SPLIT = 140f
-private const val SKY_TOP = 40f
-private const val GROUND_TOP = 145f
-
-// Верх видимой части пейзажа в его координатах (dp) или null, если места нет
-private fun DrawScope.sceneClip(anchors: NewYearAnchors, scroll: Int): Float? {
-    val end = anchors.contentEnd
-
-    if (end.isNaN()) return null
-
-    val free = (size.height - (end - scroll)) / density
-
-    if (free < SCENE_MIN_FREE) return null
-
-    return (SCENE_HEIGHT - free).coerceAtLeast(0f)
-}
-
-private fun DrawScope.drawSky(palette: NewYearPalette) {
-    val center = Offset(size.width * 0.8f, size.height * 0.62f)
-    val rx = size.width * 0.8f
-    val ry = size.height * 0.4f
-
-    scale(1f, ry / rx, pivot = center) {
-        drawCircle(
-            brush = Brush.radialGradient(0f to palette.sky, 0.7f to Color.Transparent, center = center, radius = rx),
-            radius = rx,
-            center = center,
-        )
-    }
-}
-
 private class SceneCache {
     var key: Any? = null
     var bitmap: ImageBitmap? = null
 }
 
-private fun DrawScope.drawScene(palette: NewYearPalette, cache: SceneCache, clip: Float) {
-    val height = SCENE_HEIGHT.dp.toPx()
+// Пейзаж прижат к низу и не выше доли экрана; бледный, чтобы не мешать тексту над ним
+private const val SCENE_SHARE = 0.28f
+private const val SCENE_ALPHA = 0.55f
+
+private fun DrawScope.drawScene(palette: NewYearPalette, cache: SceneCache) {
+    val height = floor(minOf(SCENE_HEIGHT.dp.toPx(), size.height * SCENE_SHARE))
+
+    if (height < 1f || size.width < 1f) return
+
     val top = size.height - height
     val key = listOf(size.width, height, palette)
 
     if (cache.key != key) {
-        val bitmap = ImageBitmap(size.width.toInt().coerceAtLeast(1), height.toInt().coerceAtLeast(1))
+        val bitmap = ImageBitmap(size.width.toInt(), height.toInt())
 
         CanvasDrawScope().draw(this, layoutDirection, Canvas(bitmap), Size(size.width, height)) {
             scale(density, pivot = Offset.Zero) {
-                drawLandscape(palette, size.width / density)
+                drawLandscape(palette, size.width / density, height / density)
             }
         }
 
@@ -329,41 +281,22 @@ private fun DrawScope.drawScene(palette: NewYearPalette, cache: SceneCache, clip
     }
 
     val bitmap = cache.bitmap ?: return
-    val clipTop = top + clip.dp.toPx()
-    val split = SCENE_SPLIT.dp.toPx().toInt()
-    val sink = (clip - GROUND_TOP).coerceAtLeast(0f).dp.toPx()
 
-    clipRect(top = clipTop) {
-        if (palette.twilight) {
-            drawRect(
-                brush = Brush.verticalGradient(
-                    0f to Color(0x00D6CCFA),
-                    0.45f to Color(0x8CD6CCFA),
-                    1f to Color(0xBFC4B6F6),
-                    startY = clipTop,
-                    endY = size.height,
-                ),
-                topLeft = Offset(0f, clipTop),
-            )
-        }
-
-        if (clip <= SKY_TOP) {
-            drawImage(
-                bitmap,
-                srcSize = IntSize(bitmap.width, split),
-                dstOffset = IntOffset(0, top.toInt()),
-                dstSize = IntSize(bitmap.width, split),
-            )
-        }
-
-        drawImage(
-            bitmap,
-            srcOffset = IntOffset(0, split),
-            srcSize = IntSize(bitmap.width, bitmap.height - split),
-            dstOffset = IntOffset(0, (top + split + sink).toInt()),
-            dstSize = IntSize(bitmap.width, bitmap.height - split),
+    if (palette.twilight) {
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to Color(0x00D6CCFA),
+                0.45f to Color(0x8CD6CCFA),
+                1f to Color(0xBFC4B6F6),
+                startY = top,
+                endY = size.height,
+            ),
+            topLeft = Offset(0f, top),
+            alpha = SCENE_ALPHA,
         )
     }
+
+    drawImage(bitmap, topLeft = Offset(0f, top), alpha = SCENE_ALPHA)
 }
 
 private class Star(val x: Float, val y: Float, val r: Float, val alpha: Float)
@@ -382,34 +315,20 @@ private val ButtonSparks = listOf(
     Spark(160f, 17f, 0.9f, 2), Spark(112f, -39f, 0.6f, -1), Spark(190f, 49f, 0.7f, 3),
 )
 
-// Над пейзажем — в его координатах
-private val SceneStars = listOf(
-    Star(60f, -17f, 1f, 0.5f), Star(150f, 15f, 1.2f, 0.6f), Star(250f, 0f, 1f, 0.5f),
-    Star(30f, 55f, 1.3f, 0.7f), Star(390f, -5f, 1f, 0.45f), Star(110f, 95f, 1f, 0.5f),
-    Star(220f, 75f, 1.1f, 0.55f),
-)
-private val SceneSparks = listOf(Spark(180f, 43f, 0.7f, 4), Spark(60f, 25f, 0.6f, -1))
-
-private fun DrawScope.drawStars(stars: List<Star>, sparks: List<Spark>, palette: NewYearPalette, phase: Float, k: Float) {
+private fun DrawScope.drawButtonStars(palette: NewYearPalette, phase: Float) {
     val unit = density
 
-    stars.forEach {
-        drawCircle(palette.star, radius = it.r * unit, center = Offset(it.x * k * unit, it.y * unit), alpha = it.alpha)
+    ButtonStars.forEach {
+        drawCircle(palette.star, radius = it.r * unit, center = Offset(it.x * unit, it.y * unit), alpha = it.alpha)
     }
-    sparks.forEach {
+    ButtonSparks.forEach {
         val alpha = if (it.twinkle < 0) 1f else sparkAlpha(phase, it.twinkle)
 
-        translate(it.x * k * unit, it.y * unit) {
+        translate(it.x * unit, it.y * unit) {
             scale(it.s * unit, pivot = Offset.Zero) { drawPath(SparkPath, palette.spark, alpha = alpha) }
         }
     }
 }
-
-private fun DrawScope.drawButtonStars(palette: NewYearPalette, phase: Float) =
-    drawStars(ButtonStars, ButtonSparks, palette, phase, 1f)
-
-private fun DrawScope.drawSceneStars(palette: NewYearPalette, phase: Float, k: Float) =
-    drawStars(SceneStars, SceneSparks, palette, phase, k)
 
 private class Garland(width: Float, density: Float) {
     private val step = 33f * density
