@@ -396,6 +396,21 @@ class Screenshots {
     }
 
     @Test
+    fun serversCompact() = shoot("servers-compact") {
+        val names = listOf("🌍 $MAIN", "⚡ $AUTO", "▶️ YouTube", "🤖 Нейросети", "🇷🇺 Российские сайты", "🎮 Игры", "Только для стриминга")
+        val compact = names.mapIndexed { index, name -> groups[index.coerceAtMost(groups.lastIndex)].copy(name = name) }
+
+        MainScreen(
+            state = state(
+                status = ConnectionStatus.Connected,
+                tab = MainTab.Servers,
+                servers = servers.copy(groups = compact, compactGroups = true),
+            ),
+            onAction = {},
+        )
+    }
+
+    @Test
     fun serversOffline() = shoot("servers-offline") {
         // Без туннеля автовыбор сервера не выбирает: у его строки ни сервера, ни задержки
         val offline = groups.map { group ->
