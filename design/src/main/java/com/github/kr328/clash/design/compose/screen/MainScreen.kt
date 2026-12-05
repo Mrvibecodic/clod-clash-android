@@ -85,13 +85,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -117,14 +114,12 @@ import com.github.kr328.clash.design.compose.component.ConfirmDialog
 import com.github.kr328.clash.design.compose.component.ConnectionStatus
 import com.github.kr328.clash.design.compose.component.FreezePill
 import com.github.kr328.clash.design.compose.component.FreezeSheet
-import com.github.kr328.clash.design.compose.component.NewYearAnchors
 import com.github.kr328.clash.design.compose.component.NewYearBackdrop
 import com.github.kr328.clash.design.compose.component.NoServersCard
 import com.github.kr328.clash.design.compose.component.DelayPill
 import com.github.kr328.clash.design.compose.component.Pill
 import com.github.kr328.clash.design.compose.component.PingBounds
 import com.github.kr328.clash.design.compose.component.pingBounds
-import com.github.kr328.clash.design.compose.component.POWER_DIAMETER
 import com.github.kr328.clash.design.compose.component.PowerButton
 import com.github.kr328.clash.design.compose.component.RadioOption
 import com.github.kr328.clash.design.compose.component.SectionHeader
@@ -633,8 +628,6 @@ private fun HomeTab(
     val clock = LocalClock.current
     val decor = remember(state.newYearDecor, clock) { newYearDecor(state.newYearDecor, clock) }
     val scroll = rememberScrollState()
-    val anchors = remember { NewYearAnchors() }
-    val powerRadius = with(LocalDensity.current) { POWER_DIAMETER.toPx() / 2f }
     val hat = if (decor) {
         val painter = painterResource(R.drawable.ic_new_year_hat)
 
@@ -649,7 +642,6 @@ private fun HomeTab(
                 visible = state.selectedTab == MainTab.Home,
                 maxColumnWidth = CONTENT_MAX_WIDTH,
                 scroll = { scroll.value },
-                anchors = anchors,
             )
         }
 
@@ -683,15 +675,7 @@ private fun HomeTab(
             Spacer(Modifier.height((40 - 16 * expansion).dp))
 
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (decor) {
-                            Modifier.onPlaced { anchors.buttonCenter = it.positionInParent().y + powerRadius }
-                        } else {
-                            Modifier
-                        },
-                    ),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 SessionPowerButton(

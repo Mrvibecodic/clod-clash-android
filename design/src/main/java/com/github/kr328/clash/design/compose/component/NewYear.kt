@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -21,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -48,13 +46,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.delay
 import kotlin.math.floor
 import kotlin.math.sin
-
-// Где на Главной центр кнопки питания (по вертикали, в координатах прокручиваемого
-// содержимого): пишет раскладка, читает только рисование
-@Stable
-class NewYearAnchors {
-    var buttonCenter by mutableFloatStateOf(Float.NaN)
-}
+import kotlin.random.Random
 
 // NaN — анимация стоит: всё светится ровно
 @Composable
@@ -179,15 +171,14 @@ fun Modifier.newYearSnowCap(cap: SnowCap): Modifier {
     }
 }
 
-// Слои позади содержимого вкладки. Пейзаж и звёзды стоят на месте, гирлянда едет с
-// содержимым. Статика (пейзаж) растром из кэша, мерцание — в своём слое, чтобы не
-// перерисовывать саму Главную
+// Слои позади содержимого вкладки. Звёздное небо и пейзаж стоят на месте, гирлянда
+// едет с содержимым. Статика (звёзды, пейзаж) рисуется один раз, мерцание — в своём
+// слое, чтобы не перерисовывать саму Главную
 @Composable
 fun NewYearBackdrop(
     visible: Boolean,
     maxColumnWidth: Dp,
     scroll: () -> Int,
-    anchors: NewYearAnchors,
 ) {
     val palette = newYearPalette()
     val twinkle = rememberTwinkle(visible)
@@ -201,7 +192,14 @@ fun NewYearBackdrop(
             modifier = Modifier
                 .fillMaxSize()
                 .edgeFade(fadeEdges)
-                .drawBehind { drawScene(palette, cache) },
+                .drawWithCache {
+                    val sky = StarField(size, sceneHeight(size, density), density)
+
+                    onDrawBehind {
+                        sky.drawStars(this, palette)
+                        drawScene(palette, cache)
+                    }
+                },
         )
 
         Box(
@@ -210,18 +208,14 @@ fun NewYearBackdrop(
                 .edgeFade(fadeEdges)
                 .drawWithCache {
                     val garland = Garland(size.width, density)
+                    val sky = StarField(size, sceneHeight(size, density), density)
 
                     onDrawBehind {
                         val phase = twinkle.value
-                        val offset = scroll().toFloat()
 
-                        translate(0f, -offset) { garland.draw(this, palette, phase) }
+                        sky.drawSparks(this, palette, phase)
 
-                        val center = anchors.buttonCenter
-
-                        if (!center.isNaN()) {
-                            translate(size.width / 2f, center) { drawButtonStars(palette, phase) }
-                        }
+                        translate(0f, -scroll().toFloat()) { garland.draw(this, palette, phase) }
                     }
                 },
         )
@@ -259,8 +253,11 @@ private class SceneCache {
 private const val SCENE_SHARE = 0.28f
 private const val SCENE_ALPHA = 0.55f
 
+private fun sceneHeight(size: Size, density: Float): Float =
+    floor(minOf(SCENE_HEIGHT * density, size.height * SCENE_SHARE))
+
 private fun DrawScope.drawScene(palette: NewYearPalette, cache: SceneCache) {
-    val height = floor(minOf(SCENE_HEIGHT.dp.toPx(), size.height * SCENE_SHARE))
+    val height = sceneHeight(size, density)
 
     if (height < 1f || size.width < 1f) return
 
@@ -302,33 +299,64 @@ private fun DrawScope.drawScene(palette: NewYearPalette, cache: SceneCache) {
 private class Star(val x: Float, val y: Float, val r: Float, val alpha: Float)
 private class Spark(val x: Float, val y: Float, val s: Float, val twinkle: Int)
 
-// Вокруг кнопки — от её центра, только по бокам
-private val ButtonStars = listOf(
-    Star(-178f, -65f, 1.3f, 0.7f), Star(-142f, -31f, 1f, 0.5f), Star(-96f, -75f, 1.2f, 0.6f),
-    Star(-164f, 27f, 1.4f, 0.8f), Star(-110f, 57f, 1f, 0.45f), Star(-78f, -3f, 0.9f, 0.5f),
-    Star(-186f, 83f, 1f, 0.5f), Star(94f, -75f, 1f, 0.5f), Star(146f, -49f, 1.4f, 0.8f),
-    Star(182f, -9f, 1f, 0.5f), Star(112f, 31f, 1.2f, 0.6f), Star(170f, 65f, 1f, 0.45f),
-    Star(132f, -3f, 0.9f, 0.5f), Star(190f, -69f, 1.1f, 0.6f),
-)
-private val ButtonSparks = listOf(
-    Spark(-130f, -53f, 0.9f, 0), Spark(-88f, 41f, 0.7f, -1), Spark(-170f, -11f, 0.6f, 1),
-    Spark(160f, 17f, 0.9f, 2), Spark(112f, -39f, 0.6f, -1), Spark(190f, 49f, 0.7f, 3),
-)
+// Звёздное небо от шапки до холмов пейзажа: по звезде в клетке сетки со случайным
+// сдвигом — ровно по всему небу, без комков и пустот. Зерно постоянное: при том же
+// размере звёзды всегда на тех же местах
+private class StarField(size: Size, sceneHeight: Float, density: Float) {
+    val stars = ArrayList<Star>()
+    val sparks = ArrayList<Spark>()
 
-private fun DrawScope.drawButtonStars(palette: NewYearPalette, phase: Float) {
-    val unit = density
+    init {
+        val cell = STAR_CELL * density
+        // Шапку украшает гирлянда, а искра среди её текста читалась бы как лишняя буква
+        val top = STAR_TOP * density
+        // Звёзды опускаются до гребня дальних холмов, не на сами холмы
+        val bottom = size.height - sceneHeight * (1f - SKY_IN_SCENE)
+        val columns = (size.width / cell).toInt().coerceAtLeast(1)
+        val rows = ((bottom - top) / cell).toInt().coerceAtLeast(0)
+        val w = size.width / columns
+        val h = if (rows > 0) (bottom - top) / rows else 0f
+        val random = Random(STAR_SEED)
 
-    ButtonStars.forEach {
-        drawCircle(palette.star, radius = it.r * unit, center = Offset(it.x * unit, it.y * unit), alpha = it.alpha)
+        for (row in 0 until rows) {
+            for (column in 0 until columns) {
+                // Отступ от краёв клетки, чтобы соседи не слипались
+                val x = (column + 0.15f + 0.7f * random.nextFloat()) * w
+                val y = top + (row + 0.15f + 0.7f * random.nextFloat()) * h
+
+                if (random.nextFloat() < SPARK_SHARE) {
+                    val twinkle = random.nextInt(-1, 5)
+
+                    sparks += Spark(x, y, (0.55f + 0.35f * random.nextFloat()) * density, twinkle)
+                } else {
+                    stars += Star(x, y, (0.9f + 0.5f * random.nextFloat()) * density, 0.45f + 0.35f * random.nextFloat())
+                }
+            }
+        }
     }
-    ButtonSparks.forEach {
-        val alpha = if (it.twinkle < 0) 1f else sparkAlpha(phase, it.twinkle)
 
-        translate(it.x * unit, it.y * unit) {
-            scale(it.s * unit, pivot = Offset.Zero) { drawPath(SparkPath, palette.spark, alpha = alpha) }
+    fun drawStars(scope: DrawScope, palette: NewYearPalette) {
+        stars.forEach { scope.drawCircle(palette.star, radius = it.r, center = Offset(it.x, it.y), alpha = it.alpha) }
+    }
+
+    fun drawSparks(scope: DrawScope, palette: NewYearPalette, phase: Float) = with(scope) {
+        sparks.forEach {
+            val alpha = if (it.twinkle < 0) 1f else sparkAlpha(phase, it.twinkle)
+
+            translate(it.x, it.y) {
+                scale(it.s, pivot = Offset.Zero) { drawPath(SparkPath, palette.spark, alpha = alpha) }
+            }
         }
     }
 }
+
+// Клетка сетки звёзд и начало неба под шапкой (dp), доля мерцающих искр среди звёзд и
+// доля высоты пейзажа над гребнем дальних холмов, куда ещё заходят звёзды
+private const val STAR_CELL = 64f
+private const val STAR_TOP = 96f
+private const val SPARK_SHARE = 0.2f
+private const val SKY_IN_SCENE = 0.2f
+private const val STAR_SEED = 2027
 
 private class Garland(width: Float, density: Float) {
     private val step = 33f * density
