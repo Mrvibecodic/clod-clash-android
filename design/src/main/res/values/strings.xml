@@ -359,6 +359,7 @@
     <string name="clod_quota_expiry">Expires in</string>
     <string name="clod_quota_of_left">of %1$s · %2$s left</string>
     <string name="clod_sub_low_traffic">Low traffic</string>
+    <string name="clod_sub_left">%1$s left</string>
     <string name="clod_sub_term">Term</string>
     <string name="clod_sub_left_of">left of %1$s</string>
     <string name="clod_sub_refill">resets %1$s</string>

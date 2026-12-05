@@ -126,6 +126,8 @@ import com.github.kr328.clash.design.compose.component.SectionHeader
 import com.github.kr328.clash.design.compose.component.SelectorRow
 import com.github.kr328.clash.design.compose.component.SnowCap
 import com.github.kr328.clash.design.compose.component.SyncIconButton
+import com.github.kr328.clash.design.compose.component.TrafficLimit
+import com.github.kr328.clash.design.compose.component.trafficLimit
 import com.github.kr328.clash.design.compose.component.newYearHat
 import com.github.kr328.clash.design.compose.component.newYearSnowCap
 import com.github.kr328.clash.design.compose.component.noServersReason
@@ -958,7 +960,16 @@ private fun SubscriptionSummary(item: SubscriptionItem) {
 
     val label = status.label()
     val daysText = expiryLeft(profile.expire, now)
-    val parts = listOfNotNull(label, daysText, trafficText(profile, used))
+    // Остаток, а не «потрачено / всего»: так же считает карточка подписки
+    val traffic = when (val limit = profile.trafficLimit()) {
+        is TrafficLimit.Limited -> stringResource(
+            R.string.clod_sub_left,
+            (limit.total - used).coerceAtLeast(0).toBytesString(),
+        )
+
+        else -> trafficText(profile, used)
+    }
+    val parts = listOfNotNull(label, daysText, traffic)
 
     if (parts.size < 2) return
 

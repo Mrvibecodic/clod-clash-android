@@ -314,6 +314,7 @@
     <string name="clod_quota_expiry">Срок действия</string>
     <string name="clod_quota_of_left">из %1$s · осталось %2$s</string>
     <string name="clod_sub_low_traffic">Мало трафика</string>
+    <string name="clod_sub_left">осталось %1$s</string>
     <string name="clod_sub_term">Срок действия</string>
     <string name="clod_sub_left_of">осталось из %1$s</string>
     <string name="clod_sub_refill">обнулится %1$s</string>
