@@ -48,6 +48,9 @@ fun Profile.expiredAt(now: Long): Boolean = expire in 1 until now
 
 fun Profile.exhausted(used: Long): Boolean = total > 0 && used >= total
 
+// Израсходовано не меньше percent процентов лимита
+fun Profile.lowTraffic(used: Long, percent: Int): Boolean = total > 0 && used.toDouble() * 100 >= total.toDouble() * percent
+
 sealed interface TrafficLimit {
     data class Limited(val total: Long) : TrafficLimit
     data object Unlimited : TrafficLimit
@@ -93,8 +96,8 @@ fun NoServersCard(
     AccentCard(
         accent = accent,
         icon = painterResource(iconOf(reason)),
-        title = stringResource(titleOf(reason)),
-        message = messageOf(reason, panel, profile),
+        title = stringResource(noServersTitle(reason)),
+        message = noServersMessage(reason, panel, profile),
         modifier = modifier,
     ) {
         Actions(
@@ -174,7 +177,7 @@ private fun iconOf(reason: NoServersReason): Int = when (reason) {
     NoServersReason.Provider -> R.drawable.ic_outline_info
 }
 
-private fun titleOf(reason: NoServersReason): Int = when (reason) {
+internal fun noServersTitle(reason: NoServersReason): Int = when (reason) {
     NoServersReason.DeviceLimit -> R.string.clod_no_servers_device_title
     NoServersReason.DeviceNotIdentified -> R.string.clod_no_servers_unidentified_title
     NoServersReason.Expired -> R.string.clod_no_servers_expired_title
@@ -183,7 +186,7 @@ private fun titleOf(reason: NoServersReason): Int = when (reason) {
 }
 
 @Composable
-private fun messageOf(reason: NoServersReason, panel: PanelInfo?, profile: Profile?): String = when (reason) {
+internal fun noServersMessage(reason: NoServersReason, panel: PanelInfo?, profile: Profile?): String = when (reason) {
     NoServersReason.DeviceLimit -> stringResource(R.string.clod_no_servers_device)
 
     NoServersReason.DeviceNotIdentified -> stringResource(R.string.clod_no_servers_unidentified)
