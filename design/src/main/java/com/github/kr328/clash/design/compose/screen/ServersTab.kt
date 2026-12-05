@@ -440,8 +440,9 @@ private fun FullNamesProbe(names: List<String>, icons: Map<String, String>) {
 @Composable
 private fun CompactGroups(state: ServersState, names: List<String>, onAction: (MainAction) -> Unit) {
     val scroll = rememberScrollState()
-    // Место групп в строке от её начала (с учётом письма справа налево)
-    val spans = remember { mutableStateMapOf<Int, IntRange>() }
+    // Место групп в строке от её начала (с учётом письма справа налево); другой
+    // список групп — другие места, старые не годятся
+    val spans = remember(names) { mutableStateMapOf<Int, IntRange>() }
     val edge = with(LocalDensity.current) { CHIP_STRIP_PADDING.roundToPx() }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val television = LocalContext.current.let { remember(it) { it.isTelevision() } }
@@ -452,6 +453,8 @@ private fun CompactGroups(state: ServersState, names: List<String>, onAction: (M
     LaunchedEffect(names, state.selected) {
         // Место берётся после раскладки: выбранная группа только что раскрылась
         withFrameNanos { }
+
+        if (state.selected !in names.indices) return@LaunchedEffect
 
         val span = snapshotFlow { spans[state.selected] }.filterNotNull().first()
         val target = when {
@@ -467,10 +470,14 @@ private fun CompactGroups(state: ServersState, names: List<String>, onAction: (M
         shown = true
     }
 
-    // Одинаковый кружок у нескольких групп их не различает — у таких видно название
-    val avatars = remember(names, state.icons) {
-        names.map { state.icons[it] ?: groupLabel(it).emoji }
+    // Значки грузятся здесь, а не в самих кружках: что у группы в кружке на деле —
+    // значок или эмодзи, если значка нет или он не загрузился, — решает, видно ли название
+    val labels = remember(names) { names.map(::groupLabel) }
+    val bitmaps = names.map { name -> key(name) { rememberGroupIcon(state.icons[name]) } }
+    val avatars = names.indices.map { i ->
+        if (bitmaps[i] != null) "icon:${state.icons[names[i]]}" else labels[i].emoji?.let { "emoji:$it" }
     }
+    // Одинаковый кружок у нескольких групп их не различает — у таких видно название
     val repeats = remember(avatars) { avatars.filterNotNull().groupingBy { it }.eachCount() }
 
     Row(
@@ -482,12 +489,13 @@ private fun CompactGroups(state: ServersState, names: List<String>, onAction: (M
         horizontalArrangement = Arrangement.spacedBy(CHIP_GAP),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        state.groups.forEachIndexed { index, group ->
+        names.forEachIndexed { index, name ->
             CompactGroupChip(
-                name = group.name,
-                icon = state.icons[group.name],
+                name = name,
+                label = labels[index],
+                bitmap = bitmaps[index],
                 selected = index == state.selected,
-                unique = (repeats[avatars.getOrNull(index)] ?: 0) < 2,
+                unique = (repeats[avatars[index]] ?: 0) < 2,
                 tooltip = !television,
                 onClick = { onAction(MainAction.SelectGroup(index)) },
                 modifier = Modifier.onPlaced { placed ->
@@ -507,15 +515,14 @@ private fun CompactGroups(state: ServersState, names: List<String>, onAction: (M
 @Composable
 private fun CompactGroupChip(
     name: String,
-    icon: String?,
+    label: GroupLabel,
+    bitmap: ImageBitmap?,
     selected: Boolean,
     unique: Boolean,
     tooltip: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val label = remember(name) { groupLabel(name) }
-    val bitmap = rememberGroupIcon(icon)
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
 

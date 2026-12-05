@@ -6,10 +6,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.compose.ui.semantics.SemanticsProperties.HorizontalScrollAxisRange
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -64,7 +68,13 @@ class GroupStripTest {
 
     private var selected by mutableStateOf(0)
 
-    private fun show(groups: List<ProxyGroupState>, compact: Boolean, selected: Int = 0, rtl: Boolean = false) {
+    private fun show(
+        groups: List<ProxyGroupState>,
+        compact: Boolean,
+        selected: Int = 0,
+        rtl: Boolean = false,
+        icons: Map<String, String> = emptyMap(),
+    ) {
         this.selected = selected
 
         compose.setContent {
@@ -73,7 +83,7 @@ class GroupStripTest {
                     MainScreen(
                         state = MainScreenState(
                             selectedTab = MainTab.Servers,
-                            servers = ServersState(groups = groups, selected = this.selected, compactGroups = compact),
+                            servers = ServersState(groups = groups, selected = this.selected, compactGroups = compact, icons = icons),
                         ),
                         onAction = { action ->
                             when (action) {
@@ -189,5 +199,24 @@ class GroupStripTest {
         show(crowded, compact = true, selected = 1)
 
         assertEquals(0f, strip().fetchSemanticsNode().config[HorizontalScrollAxisRange].value(), 0f)
+    }
+
+    private fun chipWidth(name: String): Dp =
+        compose.onNode(hasContentDescription(name) and hasClickAction()).getUnclippedBoundsInRoot().width
+
+    @Test
+    fun sameEmojiWithBrokenIconsKeepsNames() {
+        // Значки не грузятся — в кружках одинаковые флаги, и названия должны остаться
+        val groups = crowded + named("🇩🇪 Берлин")
+        val broken = mapOf(
+            "🇩🇪 Германия" to "http://127.0.0.1:9/de.png",
+            "🇩🇪 Берлин" to "http://127.0.0.1:9/berlin.png",
+        )
+
+        show(groups, compact = true, selected = 3, icons = broken)
+
+        assertTrue(chipWidth("🇩🇪 Германия") > 48.dp)
+        assertTrue(chipWidth("🇩🇪 Берлин") > 48.dp)
+        assertTrue(chipWidth("🇳🇱 Нидерланды") < 44.dp)
     }
 }
