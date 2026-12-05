@@ -82,13 +82,21 @@ There is no switch when adding — the app decides by itself:
 ## Several subscriptions
 
 You can have as many subscriptions as you like, but only one works — the selected one: its card is
-highlighted and its name is shown in the home screen header. To switch, tap another card. The label
-on the right of a card is the state of the subscription itself: **Active** (in force), **Expiring**
-(three days or less left), **Out of traffic**, **Expired**.
+outlined in the provider's color, its icon has a check mark, and its name is shown in the home screen
+header. To switch, tap another card. The label on the right of a card is the state of the
+subscription itself: **Active** (in force), **Low traffic** (the provider's reminder threshold is
+used up, usually 90%), **Expiring** (three days or less left), **Out of traffic**, **Expired**.
 
-<Shot src="ru/subscriptions.png" alt="Subscriptions tab: the selected subscription, another one, and one that has not updated for a while" />
+<Shot src="ru/subscriptions.png" alt="Subscriptions tab: the selected subscription with a logo, one with an emoji in its name, one low on traffic, and one that has not updated for a while" />
 
-A card shows used traffic and days left. The card menu **⋮**:
+The card's icon and color come from the provider: its logo, or, without a logo, the emoji at the
+start of the name (for example, “🚀 Rocket” gets the 🚀 icon and the name “Rocket”). With neither,
+the icon shows the first letter of the name. An expired subscription's icon and card turn gray.
+
+A card shows in large type how much traffic is left and how many days remain; the traffic bar
+empties as you use it. If the provider sent the date the traffic resets, it is shown under the bar.
+When something is wrong — traffic is low, the term is ending, there are no servers — the card gets
+the **Customer portal** and **Support** buttons (if the provider sent these links). The card menu **⋮**:
 
 | Item | What it does |
 | --- | --- |

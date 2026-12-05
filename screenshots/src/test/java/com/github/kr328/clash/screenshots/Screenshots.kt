@@ -2,8 +2,11 @@ package com.github.kr328.clash.screenshots
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
@@ -59,6 +62,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -183,7 +187,18 @@ private val subscription = SubscriptionItem(profile = profile(1, "Demo VPN", act
 
 private val family = SubscriptionItem(
     profile = profile(2, "Семейная", active = false, used = 61 * GIGABYTE, total = 200 * GIGABYTE),
-    panel = PanelInfo(title = "Семейная"),
+    panel = PanelInfo(title = "🏠 Семейная"),
+)
+
+// Трафика осталось меньше порога напоминаний (90%) — карточка «Мало трафика»
+private val work = SubscriptionItem(
+    profile = profile(4, "Работа", active = false, used = 93 * GIGABYTE, total = 100 * GIGABYTE, expire = 0),
+    panel = PanelInfo(
+        title = "Работа",
+        portalUrl = "https://example.com/account",
+        supportUrl = "https://example.com/support",
+        refillDate = (System.currentTimeMillis() + 9 * DAY_MILLIS) / 1000,
+    ),
 )
 
 private val spare = SubscriptionItem(
@@ -225,6 +240,47 @@ private val apps = listOf(
     "Почта" to 0xFF5D4037,
     "Соцсеть" to 0xFF283593,
 )
+
+// Логотип провайдера для примера — файл, как его кладёт ядро рядом с подпиской
+private fun demoLogo(): String {
+    val size = 128f
+    val bitmap = Bitmap.createBitmap(size.toInt(), size.toInt(), Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+
+    canvas.drawRoundRect(
+        RectF(0f, 0f, size, size),
+        size * 0.25f,
+        size * 0.25f,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, 0f, size, size, 0xFF22D3EE.toInt(), 0xFF6366F1.toInt(), Shader.TileMode.CLAMP)
+        },
+    )
+
+    listOf(0.64f to 255, 0.44f to 140).forEach { (y, alpha) ->
+        val wave = Path().apply {
+            moveTo(size * 0.18f, size * y)
+            quadTo(size * 0.34f, size * (y - 0.16f), size * 0.5f, size * y)
+            quadTo(size * 0.66f, size * (y + 0.16f), size * 0.82f, size * y)
+        }
+
+        canvas.drawPath(
+            wave,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = android.graphics.Color.WHITE
+                this.alpha = alpha
+                style = Paint.Style.STROKE
+                strokeWidth = size * 0.08f
+                strokeCap = Paint.Cap.ROUND
+            },
+        )
+    }
+
+    val file = File(RuntimeEnvironment.getApplication().cacheDir, "logo.png")
+
+    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+    return file.absolutePath
+}
 
 private fun appIcon(label: String, color: Long): Drawable {
     val size = 144
@@ -420,9 +476,17 @@ class Screenshots {
         MainScreen(state = state(tab = MainTab.Servers, servers = servers.copy(groups = offline, offline = true)), onAction = {})
     }
 
+    // Логотип есть только здесь: на Главной в примерах шапка со значком приложения
     @Test
-    fun subscriptions() = shoot("subscriptions") {
-        MainScreen(state = state(tab = MainTab.Subscriptions), onAction = {})
+    fun subscriptions() {
+        val profiles = listOf(subscription.copy(logoPath = demoLogo()), family, work, spare)
+
+        shoot("subscriptions") {
+            MainScreen(
+                state = state(tab = MainTab.Subscriptions).copy(subscriptions = SubscriptionsState(profiles = profiles)),
+                onAction = {},
+            )
+        }
     }
 
     @Test
