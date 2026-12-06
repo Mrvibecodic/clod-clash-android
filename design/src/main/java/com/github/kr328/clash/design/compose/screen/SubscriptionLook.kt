@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.design.R
@@ -107,21 +109,23 @@ private object SubscriptionLooks {
     private const val GLOW_RADIUS = 2
     private const val EMOJI_CANVAS = 64
 
+    // Запоминается и «нечего показать» (логотип SVG или битый, эмодзи нет): иначе
+    // файл читался бы заново при каждом появлении карточки
     private val cache = Collections.synchronizedMap(
-        object : LinkedHashMap<String, Painted>(0, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Painted>): Boolean = size > LIMIT
+        object : LinkedHashMap<String, Done>(0, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Done>): Boolean = size > LIMIT
         },
     )
 
-    fun cached(key: String): Painted? = cache[key]
+    fun cached(key: String): Done? = cache[key]
 
-    fun paint(key: String, logoPath: String?, emoji: String?): Painted? {
+    fun paint(key: String, logoPath: String?, emoji: String?): Done {
         cache[key]?.let { return it }
 
         val painted = logoPath?.let { path -> GroupIcons.loadLocal(File(path))?.let { fromLogo(it) } }
             ?: emoji?.let { fromEmoji(it) }
 
-        return painted?.also { cache[key] = it }
+        return Done(painted).also { cache[key] = it }
     }
 
     private fun fromLogo(image: ImageBitmap): Painted {
@@ -192,19 +196,17 @@ internal fun rememberSubscriptionLook(item: SubscriptionItem): SubscriptionLook 
     val label = remember(raw) { groupLabel(raw) }
     val key = "$logoPath|${item.profile.fetchedAt}|${label.emoji}"
 
-    val done by produceState(SubscriptionLooks.cached(key)?.let { Done(it) }, key) {
-        value = Done(
-            try {
-                // Логотип читается с диска — пул IO, а не Default
-                withContext(Dispatchers.IO) { SubscriptionLooks.paint(key, logoPath, label.emoji) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w("Subscription look: $e", e)
+    val done by produceState(SubscriptionLooks.cached(key), key) {
+        value = try {
+            // Логотип читается с диска — пул IO, а не Default
+            withContext(Dispatchers.IO) { SubscriptionLooks.paint(key, logoPath, label.emoji) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("Subscription look: $e", e)
 
-                null
-            },
-        )
+            Done(null)
+        }
     }
 
     return remember(raw, label, done, logoPath) {
@@ -230,24 +232,41 @@ internal fun rememberSubscriptionLook(item: SubscriptionItem): SubscriptionLook 
     }
 }
 
-/** Цвета провайдера, подогнанные под фон карточки: [main] различим на [on]. */
+/**
+ * Цвета провайдера, подогнанные под фон карточки: [main] различим на [on],
+ * [text] — тот же оттенок, читаемый мелким текстом.
+ */
 @Immutable
-data class AccentColors(val main: Color, val second: Color, val content: Color)
+data class AccentColors(val main: Color, val second: Color, val content: Color, val text: Color)
 
 @Composable
 internal fun SubscriptionLook.colors(on: Color): AccentColors {
     val background = on.toArgb()
+    val dark = ClodTheme.extraColors.dark
 
-    return remember(accent, background) {
+    return remember(accent, background, dark) {
         val main = ensureContrast(accent.main, background)
+        // Под подписью карточка подкрашена цветом провайдера и сверху его свечение —
+        // смешивается так же, как рисуется: подкраска, потом свечение поверх
+        val glow = if (dark) GLOW_DARK else GLOW_LIGHT
+        val under = Color(main).copy(alpha = glow).compositeOver(lerp(on, Color(main), CARD_TINT)).toArgb()
 
         AccentColors(
             main = Color(main),
             second = Color(ensureContrast(accent.second, background)),
             content = Color(contentOn(main)),
+            text = Color(ensureContrast(accent.main, under, TEXT_CONTRAST)),
         )
     }
 }
+
+// Насколько карточка окрашена цветом провайдера и насколько густо его свечение в углу
+internal const val CARD_TINT = 0.07f
+private const val GLOW_DARK = 0.30f
+private const val GLOW_LIGHT = 0.20f
+
+// Мелкому тексту нужно 4,5:1 — полосе и обводке хватает 3:1
+private const val TEXT_CONTRAST = 4.5
 
 private val GRAYSCALE = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
 
@@ -338,13 +357,13 @@ internal fun SubscriptionAvatarView(
                     .size(badge)
                     .border(2.dp, selectedRing, CircleShape)
                     .clip(CircleShape)
-                    .background(colors.main),
+                    .background(if (dimmed) Color.Gray else colors.main),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_baseline_check),
                     contentDescription = null,
-                    tint = colors.content,
+                    tint = if (dimmed) Color.White else colors.content,
                     modifier = Modifier.size(badge * 0.66f),
                 )
             }
@@ -362,8 +381,8 @@ private fun Modifier.grayscale(): Modifier = drawWithContent {
 }
 
 /**
- * Ореол: свечение цвета провайдера из левого верхнего угла и размытый логотип,
- * уходящий за правый верхний край. Кладётся под содержимое карточки.
+ * Ореол: свечение цвета провайдера из верхнего угла в начале строки и размытый
+ * логотип, уходящий за верхний край в её конце. Кладётся под содержимое карточки.
  */
 @Composable
 internal fun SubscriptionGlow(
@@ -378,29 +397,35 @@ internal fun SubscriptionGlow(
     val glow = look.glow
 
     Canvas(modifier = modifier) {
+        // Справа налево ореол зеркальный: свечение от начала строки, логотип за её концом
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        val start = if (rtl) size.width else 0f
+        val end = size.width - start
+
         drawRect(
             Brush.radialGradient(
-                colors = listOf(main.copy(alpha = if (dark) 0.30f else 0.20f), Color.Transparent),
-                center = Offset.Zero,
+                colors = listOf(main.copy(alpha = if (dark) GLOW_DARK else GLOW_LIGHT), Color.Transparent),
+                center = Offset(start, 0f),
                 radius = size.width * 0.85f,
             ),
         )
         drawRect(
             Brush.radialGradient(
                 colors = listOf(second.copy(alpha = if (dark) 0.20f else 0.13f), Color.Transparent),
-                center = Offset(size.width, 0f),
+                center = Offset(end, 0f),
                 radius = size.width * 0.65f,
             ),
         )
 
         if (glow != null) {
             val side = 220.dp.toPx()
+            val x = if (rtl) side * 0.72f - side else size.width - side * 0.72f
 
             drawImage(
                 image = glow,
                 srcOffset = IntOffset.Zero,
                 srcSize = IntSize(glow.width, glow.height),
-                dstOffset = IntOffset((size.width - side * 0.72f).toInt(), (-side * 0.32f).toInt()),
+                dstOffset = IntOffset(x.toInt(), (-side * 0.32f).toInt()),
                 dstSize = IntSize(side.toInt(), side.toInt()),
                 alpha = if (dimmed) 0.25f else if (dark) 0.55f else 0.38f,
                 colorFilter = if (dimmed) GRAYSCALE else null,

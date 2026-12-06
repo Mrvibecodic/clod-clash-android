@@ -110,17 +110,34 @@ internal enum class SubscriptionState {
 }
 
 internal fun subscriptionState(profile: Profile, now: Long, lowTrafficPercent: Int? = null): SubscriptionState {
-    val used = profile.usedTraffic()
+    if (!profile.imported) return SubscriptionState.Draft
+
+    val expiry = expiryState(profile, now)
+    val traffic = trafficState(profile, lowTrafficPercent)
+
     return when {
-        !profile.imported -> SubscriptionState.Draft
-        profile.expiredAt(now) -> SubscriptionState.Expired
+        expiry == SubscriptionState.Expired -> expiry
+        traffic == SubscriptionState.Exhausted -> traffic
+        expiry != null -> expiry
+        else -> traffic ?: SubscriptionState.Active
+    }
+}
+
+/** Беда со сроком: Expired, Expiring или `null`. */
+internal fun expiryState(profile: Profile, now: Long): SubscriptionState? = when {
+    profile.expiredAt(now) -> SubscriptionState.Expired
+    profile.expire > 0 && profile.expire - now <= TimeUnit.DAYS.toMillis(3) -> SubscriptionState.Expiring
+    else -> null
+}
+
+/** Беда с трафиком: Exhausted, LowTraffic или `null`. */
+internal fun trafficState(profile: Profile, lowTrafficPercent: Int? = null): SubscriptionState? {
+    val used = profile.usedTraffic()
+
+    return when {
         profile.exhausted(used) -> SubscriptionState.Exhausted
-        profile.expire > 0 &&
-            profile.expire - now <= TimeUnit.DAYS.toMillis(3) -> SubscriptionState.Expiring
-
         lowTrafficPercent != null && profile.lowTraffic(used, lowTrafficPercent) -> SubscriptionState.LowTraffic
-
-        else -> SubscriptionState.Active
+        else -> null
     }
 }
 
@@ -325,9 +342,12 @@ private fun SubscriptionCard(
         stale = missed >= 2,
         updating = updating,
         onAction = onAction,
-        modifier = Modifier.selectable(selected = profile.active, role = Role.RadioButton) {
-            onAction(MainAction.ActivateProfile(profile))
-        },
+        // Рябь и фокус пульта — по скруглённой форме карточки, а не прямоугольником
+        modifier = Modifier
+            .clip(SUBSCRIPTION_CARD_SHAPE)
+            .selectable(selected = profile.active, role = Role.RadioButton) {
+                onAction(MainAction.ActivateProfile(profile))
+            },
     ) {
         Box {
             IconButton(onClick = { menuOpen = true }) {
@@ -552,7 +572,7 @@ private fun SubscriptionSurface(
     }
 
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = SUBSCRIPTION_CARD_SHAPE,
         colors = CardDefaults.cardColors(containerColor = container),
         border = when {
             stale -> BorderStroke(2.dp, warn)
@@ -586,7 +606,12 @@ private fun SubscriptionSurface(
                             maxLines = if (large) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Subtitle(item = item, selected = selected, missed = missed, accent = colors.main)
+                        Subtitle(
+                            item = item,
+                            selected = selected,
+                            missed = missed,
+                            accent = if (dimmed) MaterialTheme.colorScheme.onSurfaceVariant else colors.text,
+                        )
                     }
                     Box(
                         modifier = Modifier
@@ -621,18 +646,20 @@ private fun SubscriptionSurface(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    Metrics(item = item, status = status, now = now, colors = colors, dimmed = dimmed)
+                    Metrics(item = item, now = now, colors = colors, dimmed = dimmed)
                 }
 
-                when {
-                    stale -> Alert(
+                // Метка «Нет серверов» без пояснения оставляла бы гадать — оба пояснения сразу
+                if (stale) {
+                    Alert(
                         color = warn,
                         icon = R.drawable.ic_baseline_sync,
                         title = stringResource(R.string.clod_sub_stale_title),
                         text = stringResource(R.string.clod_sub_stale_detail, relativeTime(profile.fetchedAt, LocalClock.current)),
                     )
-
-                    reason != null -> Alert(
+                }
+                if (reason != null) {
+                    Alert(
                         color = MaterialTheme.colorScheme.error,
                         icon = if (reason == NoServersReason.Provider) R.drawable.ic_outline_info else R.drawable.ic_baseline_key,
                         title = stringResource(noServersTitle(reason)),
@@ -655,8 +682,7 @@ private fun SubscriptionSurface(
     }
 }
 
-// Насколько карточка окрашена цветом провайдера
-private const val CARD_TINT = 0.07f
+private val SUBSCRIPTION_CARD_SHAPE = RoundedCornerShape(20.dp)
 
 @Composable
 private fun Subtitle(item: SubscriptionItem, selected: Boolean, missed: Int, accent: Color) {
@@ -705,7 +731,6 @@ private fun Subtitle(item: SubscriptionItem, selected: Boolean, missed: Int, acc
 @Composable
 private fun Metrics(
     item: SubscriptionItem,
-    status: SubscriptionState,
     now: Long,
     colors: AccentColors,
     dimmed: Boolean,
@@ -753,10 +778,10 @@ private fun Metrics(
     if (largeFont()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (traffic) {
-                TrafficTile(item, status, used, limit, colors, dimmed, Modifier.fillMaxWidth())
+                TrafficTile(item, used, limit, now, colors, dimmed, Modifier.fillMaxWidth())
             }
             if (expiry) {
-                ExpiryTile(profile, status, now, Modifier.fillMaxWidth())
+                ExpiryTile(profile, now, Modifier.fillMaxWidth())
             }
         }
 
@@ -770,9 +795,9 @@ private fun Metrics(
         if (traffic) {
             TrafficTile(
                 item = item,
-                status = status,
                 used = used,
                 limit = limit,
+                now = now,
                 colors = colors,
                 dimmed = dimmed,
                 modifier = Modifier
@@ -783,7 +808,6 @@ private fun Metrics(
         if (expiry) {
             ExpiryTile(
                 profile = profile,
-                status = status,
                 now = now,
                 modifier = Modifier
                     .weight(1f)
@@ -801,14 +825,16 @@ private fun largeFont(): Boolean = LocalDensity.current.fontScale >= LARGE_FONT_
 @Composable
 private fun TrafficTile(
     item: SubscriptionItem,
-    status: SubscriptionState,
     used: Long,
     limit: TrafficLimit,
+    now: Long,
     colors: AccentColors,
     dimmed: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val tone = when (status) {
+    // Своя беда плитки, а не общая метка: у истекающей подписки с малым остатком
+    // подсвечены обе плитки. Истёкшая карточка серая целиком
+    val tone = when (trafficState(item.profile, lowTrafficPercent(item.panel)).takeIf { !dimmed }) {
         SubscriptionState.Exhausted -> MaterialTheme.colorScheme.error
         SubscriptionState.LowTraffic -> ClodTheme.extraColors.statusConnecting
         else -> null
@@ -817,7 +843,8 @@ private fun TrafficTile(
     when (limit) {
         is TrafficLimit.Limited -> {
             val left = (limit.total - used).coerceAtLeast(0)
-            val refill = item.panel?.refillDate?.takeIf { it > 0 }?.let { TimeUnit.SECONDS.toMillis(it) }
+            // Дата обнуления в прошлом — провайдер ещё не прислал новую: молчим
+            val refill = item.panel?.refillDate?.takeIf { it > 0 }?.let { TimeUnit.SECONDS.toMillis(it) }?.takeIf { it > now }
 
             Tile(
                 icon = R.drawable.ic_baseline_swap_vert,
@@ -867,11 +894,12 @@ private fun TrafficTile(
 }
 
 @Composable
-private fun ExpiryTile(profile: Profile, status: SubscriptionState, now: Long, modifier: Modifier = Modifier) {
-    val expired = status == SubscriptionState.Expired
-    val tone = when {
-        expired -> MaterialTheme.colorScheme.error
-        status == SubscriptionState.Expiring -> ClodTheme.extraColors.statusConnecting
+private fun ExpiryTile(profile: Profile, now: Long, modifier: Modifier = Modifier) {
+    val state = expiryState(profile, now)
+    val expired = state == SubscriptionState.Expired
+    val tone = when (state) {
+        SubscriptionState.Expired -> MaterialTheme.colorScheme.error
+        SubscriptionState.Expiring -> ClodTheme.extraColors.statusConnecting
         else -> null
     }
 
