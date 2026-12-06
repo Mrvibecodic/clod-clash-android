@@ -521,6 +521,8 @@
     <string name="clod_group_icons_summary">Показывать значки из подписки рядом с названиями групп</string>
     <string name="clod_compact_groups_title">Компактные группы</string>
     <string name="clod_compact_groups_summary">Группы на вкладке «Серверы» одной строкой с иконками, без выпадающего списка</string>
+    <string name="clod_current_server_card_title">Выбранный сервер над списком</string>
+    <string name="clod_current_server_card_summary">На вкладке «Серверы» показывать выбранный сервер группы над списком, когда его строку не видно</string>
     <string name="clod_current_server_show">Показать в списке</string>
     <string name="clod_all_groups_home_title">Все группы на Главной</string>
     <string name="clod_all_groups_home_summary">Показывать выбранный сервер каждой группы</string>

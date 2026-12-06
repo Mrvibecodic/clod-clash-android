@@ -1329,6 +1329,7 @@ class MainActivity : BaseActivity<MainDesign>() {
 
     private suspend fun MainDesign.reloadProxyGroups(): Boolean {
         setCompactGroups(uiStore.compactGroups)
+        setCurrentServerCard(uiStore.currentServerCard)
 
         val running = clashRunning
         val snapshot = if (running) queryLiveGroupNames() ?: return false else ProxyGroupNames()

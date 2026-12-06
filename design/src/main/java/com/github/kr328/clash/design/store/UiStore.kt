@@ -57,6 +57,11 @@ class UiStore(context: Context) {
         defaultValue = false
     )
 
+    var currentServerCard: Boolean by store.boolean(
+        key = "current_server_card",
+        defaultValue = true
+    )
+
     var darkMode: DarkMode by store.enum(
         key = "dark_mode",
         defaultValue = DarkMode.Auto,
@@ -168,6 +173,7 @@ class UiStore(context: Context) {
             "show_group_icons",
             "show_all_groups_on_home",
             "compact_groups",
+            "current_server_card",
             HIDE_APP_ICON,
             "hide_from_recents",
             "allow_external_control",

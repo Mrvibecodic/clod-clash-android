@@ -72,6 +72,7 @@ class AppSettingsDesign(
                 newYearDecor = prefs.newYearDecor,
                 showGroupIcons = uiStore.showGroupIcons,
                 compactGroups = uiStore.compactGroups,
+                currentServerCard = uiStore.currentServerCard,
                 showAllGroupsOnHome = uiStore.showAllGroupsOnHome,
                 hideAppIcon = uiStore.hideAppIcon,
                 canHideAppIcon = canHideAppIcon,
@@ -168,6 +169,7 @@ class AppSettingsDesign(
                         newYearDecor = prefs.newYearDecor,
                         showGroupIcons = uiStore.showGroupIcons,
                         compactGroups = uiStore.compactGroups,
+                        currentServerCard = uiStore.currentServerCard,
                         showAllGroupsOnHome = uiStore.showAllGroupsOnHome,
                         hideAppIcon = false,
                         hideFromRecents = uiStore.hideFromRecents,
@@ -291,6 +293,11 @@ class AppSettingsDesign(
                 uiStore.compactGroups = action.enabled
 
                 state = state.copy(compactGroups = action.enabled)
+            }
+            is AppSettingsAction.SetCurrentServerCard -> {
+                uiStore.currentServerCard = action.enabled
+
+                state = state.copy(currentServerCard = action.enabled)
             }
             is AppSettingsAction.SetShowAllGroupsOnHome -> {
                 uiStore.showAllGroupsOnHome = action.enabled

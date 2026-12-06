@@ -433,6 +433,12 @@ class MainDesign(
         }
     }
 
+    suspend fun setCurrentServerCard(enabled: Boolean) {
+        withContext(Dispatchers.Main) {
+            state = state.copy(servers = state.servers.copy(currentCard = enabled))
+        }
+    }
+
     suspend fun setNewYearDecor(enabled: Boolean) {
         withContext(Dispatchers.Main) {
             state = state.copy(newYearDecor = enabled)
