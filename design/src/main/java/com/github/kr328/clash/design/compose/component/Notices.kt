@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -12,9 +13,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -31,15 +32,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.github.kr328.clash.design.R
 import kotlinx.coroutines.delay
 
 private const val NOTICE_SHORT_MILLIS = 2500L
 private const val NOTICE_LONG_MILLIS = 5000L
+
+private val NOTICE_MAX_WIDTH = 560.dp
+private val NOTICE_MARGIN = 16.dp
 
 enum class NoticeKind { Info, Error }
 
@@ -87,7 +91,7 @@ class NoticeState {
 }
 
 @Composable
-fun NoticeHost(state: NoticeState, modifier: Modifier = Modifier, bottomInset: Dp = 0.dp) {
+fun NoticeHost(state: NoticeState, modifier: Modifier = Modifier) {
     val notice = state.current
 
     var shown by remember { mutableStateOf<Notice?>(null) }
@@ -103,10 +107,12 @@ fun NoticeHost(state: NoticeState, modifier: Modifier = Modifier, bottomInset: D
         state.dismiss(active.id)
     }
 
+    val margin = with(LocalDensity.current) { NOTICE_MARGIN.roundToPx() }
+
     AnimatedVisibility(
         visible = notice != null,
-        enter = fadeIn() + slideInVertically { it / 2 },
-        exit = fadeOut() + slideOutVertically { it / 2 },
+        enter = fadeIn() + slideInVertically { minOf(it / 2, margin) },
+        exit = fadeOut() + slideOutVertically { minOf(it / 2, margin) },
         modifier = modifier,
     ) {
         val message = shown ?: notice ?: return@AnimatedVisibility
@@ -118,16 +124,25 @@ fun NoticeHost(state: NoticeState, modifier: Modifier = Modifier, bottomInset: D
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             shadowElevation = 6.dp,
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp + bottomInset),
+                .padding(start = NOTICE_MARGIN, end = NOTICE_MARGIN, bottom = NOTICE_MARGIN)
+                .widthIn(max = NOTICE_MAX_WIDTH),
         ) {
+            var truncated by remember(message.id) { mutableStateOf(false) }
+
+            // «Подробнее» есть смысл показывать, только если в диалоге будет что-то сверх плашки:
+            // другой текст или тот же, но обрезанный шестью строками
+            val actionLabel = message.actionLabel
+                ?: message.detail
+                    ?.takeIf { it != message.text || truncated }
+                    ?.let { stringResource(R.string.detail) }
+
             Row(
-                modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                modifier = Modifier
+                    .animateContentSize()
+                    .padding(start = 16.dp, end = if (actionLabel != null) 8.dp else 16.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                var truncated by remember(message.id) { mutableStateOf(false) }
-
                 Text(
                     text = message.text,
                     style = MaterialTheme.typography.bodyMedium,
@@ -136,13 +151,6 @@ fun NoticeHost(state: NoticeState, modifier: Modifier = Modifier, bottomInset: D
                     onTextLayout = { truncated = it.hasVisualOverflow },
                     modifier = Modifier.weight(1f, fill = false),
                 )
-
-                // «Подробнее» есть смысл показывать, только если в диалоге будет что-то сверх плашки:
-                // другой текст или тот же, но обрезанный шестью строками
-                val actionLabel = message.actionLabel
-                    ?: message.detail
-                        ?.takeIf { it != message.text || truncated }
-                        ?.let { stringResource(R.string.detail) }
 
                 if (actionLabel != null) {
                     Spacer(Modifier.width(8.dp))

@@ -19,14 +19,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -115,6 +118,8 @@ import com.github.kr328.clash.design.compose.component.ConnectionStatus
 import com.github.kr328.clash.design.compose.component.FreezeSheet
 import com.github.kr328.clash.design.compose.component.NewYearBackdrop
 import com.github.kr328.clash.design.compose.component.NoServersCard
+import com.github.kr328.clash.design.compose.component.NoticeHost
+import com.github.kr328.clash.design.compose.component.NoticeState
 import com.github.kr328.clash.design.compose.component.Pill
 import com.github.kr328.clash.design.compose.component.RouteRow
 import com.github.kr328.clash.design.compose.component.pingBounds
@@ -378,6 +383,7 @@ fun MainScreen(
     onAction: (MainAction) -> Unit,
     modifier: Modifier = Modifier,
     session: () -> SessionStats = { SessionStats() },
+    notices: NoticeState? = null,
 ) {
     val wide = LocalConfiguration.current.screenWidthDp >= WIDE_LAYOUT_WIDTH_DP
 
@@ -426,7 +432,7 @@ fun MainScreen(
                     MainNavigationRail(state.selectedTab, onAction)
                 }
 
-                MainContent(state, session, onAction)
+                MainContent(state, session, onAction, notices, padding)
             }
         }
     }
@@ -440,6 +446,8 @@ private fun MainContent(
     state: MainScreenState,
     session: () -> SessionStats,
     onAction: (MainAction) -> Unit,
+    notices: NoticeState?,
+    insets: PaddingValues,
 ) {
     val tabStates = rememberSaveableStateHolder()
 
@@ -457,6 +465,16 @@ private fun MainContent(
                 SubScreen.RoutingData -> RoutingDataScreen(state.routingData, onAction)
                 null -> TabPager(state, session, onAction, tabStates)
             }
+        }
+
+        if (notices != null) {
+            NoticeHost(
+                state = notices,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .consumeWindowInsets(insets)
+                    .imePadding(),
+            )
         }
     }
 }

@@ -16,7 +16,6 @@ import com.github.kr328.clash.core.util.toBytesString
 import com.github.kr328.clash.design.compose.component.ConnectionStatus
 import com.github.kr328.clash.design.compose.screen.GeoFileState
 import com.github.kr328.clash.design.compose.screen.ProviderFileState
-import androidx.compose.ui.unit.dp
 import com.github.kr328.clash.design.compose.screen.MainAction
 import com.github.kr328.clash.design.compose.screen.MainScreen
 import com.github.kr328.clash.design.compose.screen.MainScreenState
@@ -101,8 +100,8 @@ class MainDesign(
 
     private val dismissedPromos = mutableMapOf<UUID, String>()
 
-    override val root: View = composeRoot(noticeInset = 80.dp) {
-        MainScreen(state = state, onAction = ::onAction, session = readSession)
+    override val root: View = composeRoot(hostNotices = false) {
+        MainScreen(state = state, onAction = ::onAction, session = readSession, notices = notices)
     }
 
     private fun onAction(action: MainAction) {

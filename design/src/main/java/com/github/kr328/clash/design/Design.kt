@@ -11,8 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.github.kr328.clash.design.compose.component.NoticeHost
 import com.github.kr328.clash.design.compose.component.NoticeKind
 import com.github.kr328.clash.design.compose.component.NoticeState
@@ -42,7 +40,7 @@ abstract class Design<R>(val context: Context) :
     private val designUiStore by lazy { UiStore(context) }
 
     protected fun composeRoot(
-        noticeInset: Dp = 0.dp,
+        hostNotices: Boolean = true,
         content: @Composable () -> Unit,
     ): View = ComposeView(context).apply {
         setContent {
@@ -56,14 +54,15 @@ abstract class Design<R>(val context: Context) :
                 Box(modifier = Modifier.fillMaxSize()) {
                     content()
 
-                    NoticeHost(
-                        state = notices,
-                        bottomInset = noticeInset,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
-                            .imePadding(),
-                    )
+                    if (hostNotices) {
+                        NoticeHost(
+                            state = notices,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .imePadding(),
+                        )
+                    }
                 }
             }
         }
