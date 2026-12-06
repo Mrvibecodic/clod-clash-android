@@ -1,8 +1,10 @@
 package com.github.kr328.clash.design.compose
 
 import com.github.kr328.clash.design.compose.screen.SubscriptionState
+import com.github.kr328.clash.design.compose.screen.expiryState
 import com.github.kr328.clash.design.compose.screen.lowTrafficPercent
 import com.github.kr328.clash.design.compose.screen.subscriptionState
+import com.github.kr328.clash.design.compose.screen.trafficState
 import com.github.kr328.clash.service.model.PanelInfo
 import com.github.kr328.clash.service.model.Profile
 import org.junit.Assert.assertEquals
@@ -91,6 +93,38 @@ class SubscriptionStateTest {
         assertEquals(
             SubscriptionState.Expiring,
             subscriptionState(traffic(95 * gigabyte, 100 * gigabyte, expire = now + threeDays), now, 90),
+        )
+    }
+
+    @Test
+    fun trafficAndExpiryTroublesAreSeenSeparately() {
+        // Истекает и мало трафика сразу: общая метка одна, а плитки подсвечены обе
+        val both = traffic(95 * gigabyte, 100 * gigabyte, expire = now + threeDays)
+
+        assertEquals(SubscriptionState.Expiring, subscriptionState(both, now, 90))
+        assertEquals(SubscriptionState.Expiring, expiryState(both, now))
+        assertEquals(SubscriptionState.LowTraffic, trafficState(both, 90))
+    }
+
+    @Test
+    fun separateTroublesKeepTheirOwnOrder() {
+        assertEquals(SubscriptionState.Expired, expiryState(profile(now - 1), now))
+        assertNull(expiryState(profile(0), now))
+        assertNull(expiryState(profile(now + threeDays + 1), now))
+        assertEquals(SubscriptionState.Exhausted, trafficState(traffic(100 * gigabyte, 100 * gigabyte), 90))
+        assertNull(trafficState(traffic(99 * gigabyte, 100 * gigabyte)))
+        assertNull(trafficState(traffic(500 * gigabyte, 0), 90))
+    }
+
+    @Test
+    fun expiredOutranksExhaustedAndExhaustedOutranksExpiring() {
+        assertEquals(
+            SubscriptionState.Expired,
+            subscriptionState(traffic(100 * gigabyte, 100 * gigabyte, expire = now - 1), now, 90),
+        )
+        assertEquals(
+            SubscriptionState.Exhausted,
+            subscriptionState(traffic(100 * gigabyte, 100 * gigabyte, expire = now + threeDays), now, 90),
         )
     }
 }
