@@ -34,6 +34,8 @@ fun SelectorRow(
     trailing: @Composable (() -> Unit)? = null,
     // Мелкая строка под значением; каждая строка обрезается сама
     caption: String? = null,
+    // Что делает нажатие, для чтения с экрана; null — общее «активировать»
+    onClickLabel: String? = null,
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -43,7 +45,7 @@ fun SelectorRow(
     ) {
         Row(
             modifier = Modifier
-                .clickable(onClick = onClick)
+                .clickable(onClickLabel = onClickLabel, onClick = onClick)
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,

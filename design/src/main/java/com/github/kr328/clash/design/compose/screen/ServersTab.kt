@@ -1,6 +1,7 @@
 package com.github.kr328.clash.design.compose.screen
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,7 +19,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -40,12 +43,17 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -53,11 +61,17 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
@@ -80,6 +94,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.kr328.clash.common.compat.isTelevision
+import com.github.kr328.clash.common.log.Log
+import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.util.GroupLabel
 import com.github.kr328.clash.design.util.bidiIsolated
@@ -92,14 +108,24 @@ import com.github.kr328.clash.design.compose.component.chipStripScroll
 import com.github.kr328.clash.design.compose.component.pingBounds
 import com.github.kr328.clash.design.compose.component.noServersReason
 import com.github.kr328.clash.design.compose.component.GroupIcon
+import com.github.kr328.clash.design.compose.component.RouteRow
 import com.github.kr328.clash.design.compose.component.SelectorRow
 import com.github.kr328.clash.design.compose.component.ToolbarSpinner
 import com.github.kr328.clash.design.compose.component.rememberGroupIcon
+import com.github.kr328.clash.design.compose.component.requestFocusAfterFrame
 import com.github.kr328.clash.design.model.BUILTIN_OUTBOUNDS
+import com.github.kr328.clash.design.model.HomeRoute
+import com.github.kr328.clash.design.model.RowSight
+import com.github.kr328.clash.design.model.homeRoute
+import com.github.kr328.clash.design.model.mainGroupOf
 import com.github.kr328.clash.design.model.proxySubtitle
+import com.github.kr328.clash.design.model.rowSight
+import com.github.kr328.clash.design.model.serverCardShown
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 @Composable
 fun ServersTab(
@@ -107,7 +133,14 @@ fun ServersTab(
     active: SubscriptionItem?,
     onAction: (MainAction) -> Unit,
     loaded: Boolean,
+    mode: TunnelState.Mode,
+    @StringRes routeLabel: Int,
 ) {
+    // Решение о карточке выбранного сервера переживает смену группы, поворот и уход с
+    // вкладки: до первой раскладки нового списка карточка остаётся как была, а не
+    // появляется рывком. Настройку выключили — прежнее решение больше не верно
+    var cardShown by rememberSaveable(state.currentCard) { mutableStateOf<Boolean?>(null) }
+
     val noServers = active?.let { noServersReason(it.profile, it.panel, it.panelNow()) }
 
     val descriptions = active?.panel?.descriptions.orEmpty()
@@ -250,7 +283,39 @@ fun ServersTab(
         }
 
         key(state.selected) {
+            val list = rememberLazyListState()
+            // Одноимённые узлы подсвечены все — строк выбранного может быть несколько
+            val chosen = remember(proxies, group.now) { proxies.indices.filter { proxies[it].name == group.now } }
+            // Строка, куда уходит фокус пульта с карточки
+            val rowFocus = remember { FocusRequester() }
+            var focusRow by remember { mutableStateOf<Int?>(null) }
+
+            if (state.currentCard) {
+                ServerCard(
+                    state = state,
+                    group = group,
+                    active = active,
+                    mode = mode,
+                    // «Подключено к» — только у главной группы, как на Главной
+                    label = stringResource(
+                        if (mainGroupOf(state.groups.map { it.name }, state.main) == group.name) {
+                            routeLabel
+                        } else {
+                            R.string.clod_home_selected_server
+                        },
+                    ),
+                    list = list,
+                    chosen = chosen,
+                    rowFocus = rowFocus,
+                    onFocusRow = { focusRow = it },
+                    shown = cardShown,
+                    onShown = { cardShown = it },
+                    onAction = onAction,
+                )
+            }
+
             LazyColumn(
+                state = list,
                 modifier = Modifier
                     .fillMaxSize()
                     .selectableGroup(),
@@ -264,8 +329,9 @@ fun ServersTab(
             ) {
                 // Без ключа по имени: ядро допускает одноимённые узлы из разных провайдеров,
                 // а одинаковый ключ роняет список
-                items(items = proxies) { proxy ->
+                itemsIndexed(items = proxies) { index, proxy ->
                     ProxyRow(
+                        modifier = if (index == focusRow) Modifier.focusRequester(rowFocus) else Modifier,
                         title = proxy.title,
                         subtitle = proxySubtitle(
                             proxy,
@@ -296,6 +362,153 @@ fun ServersTab(
             }
         }
     }
+}
+
+// Выбранный сервер группы над списком, пока его строку не видно; нажатие
+// прокручивает список к ней
+@Composable
+private fun ServerCard(
+    state: ServersState,
+    group: ProxyGroupState,
+    active: SubscriptionItem?,
+    mode: TunnelState.Mode,
+    label: String,
+    list: LazyListState,
+    chosen: List<Int>,
+    rowFocus: FocusRequester,
+    onFocusRow: (Int) -> Unit,
+    // null — ни один список ещё не разложен
+    shown: Boolean?,
+    onShown: (Boolean) -> Unit,
+    onAction: (MainAction) -> Unit,
+) {
+    val panel = active?.panel
+    val hides: (String) -> Boolean = remember(panel) { { name -> panel?.hides(name) == true } }
+    // Карточка ведёт к строке списка: без выбора в группе (балансировка), без строки
+    // выбранного (заглушка панели) и в прямом режиме её нет
+    val route = remember(mode, state.groups, group, state.readOnly, hides, chosen) {
+        homeRoute(mode, state.groups, group.name, state.readOnly, hides)
+            .takeIf { chosen.isNotEmpty() && it != HomeRoute.Direct && it != HomeRoute.None }
+    }
+    val latest by rememberUpdatedState(shown)
+
+    // Самая видная из строк выбранного и насколько она видна; null — список не разложен
+    fun seen(): Pair<Int?, RowSight>? {
+        val info = list.layoutInfo
+
+        if (info.totalItemsCount == 0) return null
+
+        return chosen
+            .map { index ->
+                val row = info.visibleItemsInfo.firstOrNull { it.index == index }
+
+                index to rowSight(row?.offset, row?.size ?: 0, info.viewportStartOffset, info.viewportEndOffset)
+            }
+            .minByOrNull { it.second }
+            ?: (null to RowSight.None)
+    }
+
+    LaunchedEffect(list, chosen) {
+        snapshotFlow { seen()?.second }
+            .filterNotNull()
+            .collect { sight -> onShown(serverCardShown(latest == true, sight)) }
+    }
+
+    // Самое первое решение — карточка выезжает, а не появляется сразу во всю высоту
+    val undecided = remember { shown == null }
+
+    if (shown == null) return
+
+    val visible = shown && route != null
+    val scope = rememberCoroutineScope()
+    val icon = rememberGroupIcon(state.icons[group.name])
+    val iconPainter = remember(icon) { icon?.let(::BitmapPainter) }
+    // Карточка выезжает своей анимацией, а не через AnimatedVisibility: в том же кадре
+    // список прокручивается на столько же, и строки под пальцем стоят на месте
+    val reveal = remember { Animatable(if (visible && !undecided) 1f else 0f) }
+    val present by remember { derivedStateOf { reveal.value > 0f } }
+    // Высота карточки целиком и уложенная сейчас, с прошлой раскладки
+    val full = remember { mutableIntStateOf(0) }
+    val placed = remember { mutableIntStateOf(0) }
+    // Список едет к строке по нажатию на карточку — компенсация увела бы его мимо;
+    // landed — прокрутка, доехавшая до строки (не прерванная пальцем)
+    var jump by remember { mutableStateOf<Job?>(null) }
+    var landed by remember { mutableStateOf<Job?>(null) }
+    var focused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(visible) {
+        // Карточка начала уезжать, пока список ехал к строке: доехавший список стоит как
+        // есть до конца анимации, а прерванный пальцем снова держит строки под пальцем
+        val started = jump?.takeIf { it.isActive }
+
+        // Карточка с фокусом пульта или клавиатуры уходит — фокус переходит на видную
+        // строку выбранного, а нет её на экране — на первую строку, видную целиком
+        if (!visible && focused) {
+            val info = list.layoutInfo
+            val row = seen()?.takeIf { it.second != RowSight.None }?.first
+                ?: info.visibleItemsInfo.firstOrNull { it.offset >= info.viewportStartOffset }?.index
+
+            if (row != null) {
+                onFocusRow(row)
+
+                launch {
+                    // Кадр — на то, чтобы строка получила отметку фокуса
+                    withFrameNanos { }
+                    rowFocus.requestFocusAfterFrame()
+                        .onFailure { Log.w("Focus selected server: $it") }
+                }
+            }
+        }
+
+        reveal.animateTo(if (visible) 1f else 0f) {
+            val delta = (full.intValue * value).roundToInt() - placed.intValue
+            val follow = started == null || (!started.isActive && landed != started)
+
+            // У самого верха списка карточка просто сдвигает строки: прокрутка спрятала бы первые
+            if (follow && list.canScrollBackward) list.dispatchRawDelta(delta.toFloat())
+        }
+    }
+
+    // Пока карточка уезжает, в ней последний путь, даже если его уже нет
+    val last = remember { mutableStateOf(route) }
+    SideEffect { if (route != null) last.value = route }
+
+    val shownRoute = route ?: last.value ?: return
+    if (!visible && !present) return
+
+    RouteRow(
+        route = shownRoute,
+        label = label,
+        leading = iconPainter ?: painterResource(R.drawable.ic_nav_servers),
+        marksOnly = panel?.disablePing == true,
+        pingBounds = panel.pingBounds(),
+        freeze = state.freeze,
+        onAction = onAction,
+        onOpen = open@{
+            val index = chosen.firstOrNull() ?: return@open
+            if (!visible) return@open
+
+            jump = scope.launch {
+                list.animateScrollToItem(index)
+                landed = coroutineContext[Job]
+            }
+        },
+        onOpenLabel = stringResource(R.string.clod_current_server_show),
+        modifier = Modifier
+            .clipToBounds()
+            .layout { measurable, constraints ->
+                val card = measurable.measure(constraints.copy(minHeight = 0))
+                val height = (card.height * reveal.value).roundToInt()
+
+                full.intValue = card.height
+                placed.intValue = height
+
+                layout(card.width, height) { card.place(0, height - card.height) }
+            }
+            .graphicsLayer { alpha = reveal.value }
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            .onFocusChanged { focused = it.hasFocus },
+    )
 }
 
 @Composable

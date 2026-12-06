@@ -192,6 +192,8 @@ data class ServersState(
     val main: String? = null,
     val allOnHome: Boolean = false,
     val compactGroups: Boolean = false,
+    // Выбранный сервер над списком, когда его строку не видно
+    val currentCard: Boolean = true,
     val testing: Boolean = false,
     val measuring: Int = 0,
     // Сколько из measuring уже измерено; 0 — хода замера не видно
@@ -497,7 +499,14 @@ private fun TabPager(
 
         tabStates.SaveableStateProvider(tab.name) {
             when (tab) {
-                MainTab.Servers -> ServersTab(state.servers, state.active, onAction, loaded = state.loaded)
+                MainTab.Servers -> ServersTab(
+                    state.servers,
+                    state.active,
+                    onAction,
+                    loaded = state.loaded,
+                    mode = state.mode,
+                    routeLabel = state.routeLabel,
+                )
                 MainTab.Subscriptions ->
                     SubscriptionsTab(state.subscriptions, onAction, loaded = state.loaded)
                 MainTab.More -> MoreTab(state, onAction)

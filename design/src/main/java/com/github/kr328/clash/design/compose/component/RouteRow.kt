@@ -30,6 +30,7 @@ internal fun RouteRow(
     // Нажатие на строку с группой route
     onOpen: (group: String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenLabel: String? = null,
 ) {
     if (route is HomeRoute.Direct) {
         SelectorRow(
@@ -66,6 +67,7 @@ internal fun RouteRow(
         leading = leading,
         caption = (route as? HomeRoute.Server)?.via?.let { stringResource(R.string.clod_home_via, it.bidiIsolated()) },
         onClick = { onOpen(group) },
+        onClickLabel = onOpenLabel,
         trailing = if (delay != null || mark != null) {
             {
                 Row(verticalAlignment = Alignment.CenterVertically) {
