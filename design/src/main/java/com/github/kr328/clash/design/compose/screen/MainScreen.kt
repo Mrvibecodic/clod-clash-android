@@ -1,6 +1,7 @@
 package com.github.kr328.clash.design.compose.screen
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
@@ -83,7 +84,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalConfiguration
@@ -112,18 +112,15 @@ import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.compose.component.ActionRow
 import com.github.kr328.clash.design.compose.component.ConfirmDialog
 import com.github.kr328.clash.design.compose.component.ConnectionStatus
-import com.github.kr328.clash.design.compose.component.FreezePill
 import com.github.kr328.clash.design.compose.component.FreezeSheet
 import com.github.kr328.clash.design.compose.component.NewYearBackdrop
 import com.github.kr328.clash.design.compose.component.NoServersCard
-import com.github.kr328.clash.design.compose.component.DelayPill
 import com.github.kr328.clash.design.compose.component.Pill
-import com.github.kr328.clash.design.compose.component.PingBounds
+import com.github.kr328.clash.design.compose.component.RouteRow
 import com.github.kr328.clash.design.compose.component.pingBounds
 import com.github.kr328.clash.design.compose.component.PowerButton
 import com.github.kr328.clash.design.compose.component.RadioOption
 import com.github.kr328.clash.design.compose.component.SectionHeader
-import com.github.kr328.clash.design.compose.component.SelectorRow
 import com.github.kr328.clash.design.compose.component.SnowCap
 import com.github.kr328.clash.design.compose.component.SyncIconButton
 import com.github.kr328.clash.design.compose.component.TrafficLimit
@@ -287,6 +284,14 @@ data class MainScreenState(
 
     val backGoesHome: Boolean
         get() = selectedTab != MainTab.Home && subScreen == null
+
+    val connected: Boolean
+        get() = status == ConnectionStatus.Connected || status == ConnectionStatus.Disconnecting
+
+    // Подпись строки с сервером: пока туннель загружает другую подписку, её узел ещё не везёт трафик
+    @get:StringRes
+    val routeLabel: Int
+        get() = if (connected && !servers.loading) R.string.clod_home_connected_to else R.string.clod_home_selected_server
 }
 
 @Immutable
@@ -619,8 +624,7 @@ private fun HomeTab(
         }
     }
 
-    val connected = state.status == ConnectionStatus.Connected ||
-        state.status == ConnectionStatus.Disconnecting
+    val connected = state.connected
     val expansion by animateFloatAsState(
         targetValue = if (connected) 1f else 0f,
         animationSpec = spring(stiffness = Spring.StiffnessLow),
@@ -750,22 +754,15 @@ private fun HomeTab(
                 }
             }
 
-            // Пока туннель загружает другую подписку, её узел ещё не везёт трафик
-            HomeRouteRow(
+            RouteRow(
                 route = route,
-                label = stringResource(
-                    if (connected && !state.servers.loading) {
-                        R.string.clod_home_connected_to
-                    } else {
-                        R.string.clod_home_selected_server
-                    },
-                ),
+                label = stringResource(state.routeLabel),
                 leading = painterResource(R.drawable.ic_nav_servers),
-                groups = state.servers.groups,
                 marksOnly = state.active?.panel?.disablePing == true,
                 pingBounds = state.active?.panel.pingBounds(),
                 freeze = state.servers.freeze,
                 onAction = onAction,
+                onOpen = { openGroup(state.servers.groups, it, onAction) },
                 modifier = if (decor) Modifier.newYearSnowCap(SnowCap.Card) else Modifier,
             )
 
@@ -785,15 +782,15 @@ private fun HomeTab(
 
                     Spacer(Modifier.height(8.dp))
 
-                    HomeRouteRow(
+                    RouteRow(
                         route = route,
                         label = group.bidiIsolated(),
                         leading = iconPainter ?: painterResource(R.drawable.ic_nav_servers),
-                        groups = state.servers.groups,
                         marksOnly = state.active?.panel?.disablePing == true,
                         pingBounds = state.active?.panel.pingBounds(),
                         freeze = state.servers.freeze,
                         onAction = onAction,
+                        onOpen = { openGroup(state.servers.groups, it, onAction) },
                     )
                 }
             }
@@ -803,88 +800,14 @@ private fun HomeTab(
     }
 }
 
-@Composable
-private fun HomeRouteRow(
-    route: HomeRoute,
-    label: String,
-    leading: Painter,
-    groups: List<ProxyGroupState>,
-    marksOnly: Boolean,
-    pingBounds: PingBounds,
-    freeze: Map<String, String>,
-    onAction: (MainAction) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    if (route is HomeRoute.Direct) {
-        SelectorRow(
-            label = stringResource(R.string.clod_mode),
-            value = stringResource(R.string.clod_home_direct),
-            leading = painterResource(R.drawable.ic_baseline_vpn_lock),
-            onClick = { onAction(MainAction.SelectTab(MainTab.More)) },
-            modifier = modifier,
-        )
+private fun openGroup(groups: List<ProxyGroupState>, group: String, onAction: (MainAction) -> Unit) {
+    val index = groups.indexOfFirst { it.name == group }
 
-        return
+    if (index >= 0) {
+        onAction(MainAction.OpenGroup(index))
+    } else {
+        onAction(MainAction.SelectTab(MainTab.Servers))
     }
-
-    val group = when (route) {
-        is HomeRoute.Server -> route.group
-        is HomeRoute.Bypass -> route.group
-        is HomeRoute.Blocked -> route.group
-        is HomeRoute.MobileOnly -> route.group
-        HomeRoute.Direct, HomeRoute.None -> return
-    }
-
-    val delay = (route as? HomeRoute.Server)?.delay
-    val mark = (route as? HomeRoute.Server)?.name?.let { freeze[it] }
-
-    SelectorRow(
-        modifier = modifier,
-        label = label,
-        value = when (route) {
-            is HomeRoute.Server -> (route.title ?: stringResource(R.string.proxy)).bidiIsolated()
-            is HomeRoute.Blocked -> stringResource(R.string.clod_home_blocked)
-            is HomeRoute.MobileOnly -> stringResource(R.string.clod_servers_mobile_only)
-            else -> stringResource(R.string.clod_home_bypass)
-        },
-        leading = leading,
-        caption = (route as? HomeRoute.Server)?.via?.let { stringResource(R.string.clod_home_via, it.bidiIsolated()) },
-        onClick = {
-            val index = groups.indexOfFirst { it.name == group }
-
-            if (index >= 0) {
-                onAction(MainAction.OpenGroup(index))
-            } else {
-                onAction(MainAction.SelectTab(MainTab.Servers))
-            }
-        },
-        trailing = if (delay != null || mark != null) {
-            {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (mark != null) {
-                        // Зона касания как в списке: промах открыл бы «Серверы»
-                        FreezePill(
-                            on = MaterialTheme.colorScheme.surfaceContainerLow,
-                            onClick = { onAction(MainAction.ShowFreeze) },
-                            modifier = Modifier.minimumInteractiveComponentSize(),
-                        )
-                        if (delay != null) Spacer(Modifier.width(6.dp))
-                    }
-                    if (delay != null) {
-                        // Та же пилюля, что в списке серверов: одна шкала, один вид
-                        DelayPill(
-                            delay = delay,
-                            on = MaterialTheme.colorScheme.surfaceContainerLow,
-                            marksOnly = marksOnly,
-                            bounds = pingBounds,
-                        )
-                    }
-                }
-            }
-        } else {
-            null
-        },
-    )
 }
 
 @Composable
