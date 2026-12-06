@@ -887,7 +887,8 @@ private fun SubscriptionSummary(item: SubscriptionItem) {
     val profile = item.profile
     val clock = LocalClock.current
     val now = remember(profile, clock) { item.panelNow() }
-    val status = subscriptionState(profile, now)
+    // Тот же порог «мало трафика», что у карточки во вкладке «Подписки»
+    val status = item.state(now)
     val used = profile.usedTraffic()
 
     val label = status.label()
@@ -901,9 +902,11 @@ private fun SubscriptionSummary(item: SubscriptionItem) {
 
         else -> trafficText(profile, used)
     }
-    val parts = listOfNotNull(label, daysText, traffic)
+    // У истёкшей — одно «Истекла»: остаток и дни сбивали бы, будто подписка ещё работает
+    val expired = status == SubscriptionState.Expired
+    val parts = if (expired) listOf(label) else listOfNotNull(label, daysText, traffic)
 
-    if (parts.size < 2) return
+    if (!expired && parts.size < 2) return
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
