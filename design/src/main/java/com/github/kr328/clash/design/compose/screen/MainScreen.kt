@@ -196,7 +196,7 @@ data class ServersState(
     val selected: Int = 0,
     val main: String? = null,
     val allOnHome: Boolean = false,
-    val compactGroups: Boolean = false,
+    val compactGroups: Boolean = true,
     // Выбранный сервер над списком, когда его строку не видно
     val currentCard: Boolean = true,
     val testing: Boolean = false,

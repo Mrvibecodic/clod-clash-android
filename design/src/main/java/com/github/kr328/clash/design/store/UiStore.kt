@@ -54,7 +54,7 @@ class UiStore(context: Context) {
 
     var compactGroups: Boolean by store.boolean(
         key = "compact_groups",
-        defaultValue = false
+        defaultValue = true
     )
 
     var currentServerCard: Boolean by store.boolean(

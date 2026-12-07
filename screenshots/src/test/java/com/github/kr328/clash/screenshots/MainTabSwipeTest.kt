@@ -66,7 +66,7 @@ class MainTabSwipeTest {
     private var state by mutableStateOf(MainScreenState())
 
     private fun show(tab: MainTab, groups: List<ProxyGroupState> = shortGroups) {
-        state = MainScreenState(selectedTab = tab, servers = ServersState(groups = groups))
+        state = MainScreenState(selectedTab = tab, servers = ServersState(groups = groups, compactGroups = false))
 
         compose.setContent {
             ClodClashTheme {

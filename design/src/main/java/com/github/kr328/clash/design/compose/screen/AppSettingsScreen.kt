@@ -40,7 +40,7 @@ data class AppSettingsState(
     val language: Int = 0,
     val newYearDecor: Boolean = true,
     val showGroupIcons: Boolean = true,
-    val compactGroups: Boolean = false,
+    val compactGroups: Boolean = true,
     val currentServerCard: Boolean = true,
     val showAllGroupsOnHome: Boolean = false,
     val hideAppIcon: Boolean = false,
