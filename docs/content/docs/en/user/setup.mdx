@@ -62,24 +62,20 @@ tap **OK**. Without this permission the tunnel will not start.
 
 ## Keep the connection from dropping
 
-After the first successful connection the app once shows the **Keep the connection from dropping**
-sheet with two Android settings.
-
-<Shot src="ru/reliability.png" alt="The Keep the connection from dropping sheet: battery and always-on connection" />
+The **More** tab has Android settings in the “Connection” section that help the tunnel stay alive
+in the background.
 
 1. **Unrestricted battery** — opens a system request; let the app run without restrictions. Without
    it, many firmwares stop the VPN in the background, and the subscription does not update while
    the VPN is off.
-2. **Always-on connection** — opens the system VPN settings. Tap the gear next to Clod Clash and
-   turn on **Always-on VPN**. Then the tunnel starts by itself after a reboot and after the system
-   has closed it.
-
-If you tap **Later**, the sheet will not appear again, but both settings with their current state
-stay on the **More** tab in the Connection section.
+2. **Always-on connection** (Android 7 and newer) — opens the system VPN settings. Tap the gear
+   next to Clod Clash and turn on **Always-on VPN**. Then the tunnel starts by itself after a reboot
+   and after the system has closed it.
 
 <Callout title="Xiaomi, Huawei, Honor, Samsung, Oppo, Vivo">
 These makers have their own “autostart” and “memory protection” lists. Find Clod Clash in the
 phone's battery or security settings and allow it to run in the background and start by itself.
+The app cannot see these lists: **Allowed** on the **More** tab refers only to the Android setting.
 </Callout>
 
 ## Start after reboot
