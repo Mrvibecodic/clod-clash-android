@@ -25,6 +25,7 @@ fun ActivityScaffold(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
+    bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
@@ -53,6 +54,7 @@ fun ActivityScaffold(
                 ),
             )
         },
+        bottomBar = bottomBar,
         content = content,
     )
 }

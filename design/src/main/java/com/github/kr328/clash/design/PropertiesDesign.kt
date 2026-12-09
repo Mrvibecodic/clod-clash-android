@@ -33,8 +33,8 @@ class PropertiesDesign(context: Context) : Design<PropertiesDesign.Request>(cont
 
     private var base: Profile? = null
 
-    override val root: View = composeRoot {
-        PropertiesScreen(state = state, onAction = ::onAction)
+    override val root: View = composeRoot(hostNotices = false) {
+        PropertiesScreen(state = state, onAction = ::onAction, notices = notices)
     }
 
     var panelName: String? = null

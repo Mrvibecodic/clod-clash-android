@@ -1,18 +1,33 @@
 package com.github.kr328.clash.design.compose.screen
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +39,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -35,6 +52,8 @@ import com.github.kr328.clash.design.compose.component.ActionRow
 import com.github.kr328.clash.design.compose.component.ActivityScaffold
 import com.github.kr328.clash.design.compose.component.ConfirmDialog
 import com.github.kr328.clash.design.compose.component.InfoCard
+import com.github.kr328.clash.design.compose.component.NoticeHost
+import com.github.kr328.clash.design.compose.component.NoticeState
 import com.github.kr328.clash.design.compose.component.ProgressBar
 import com.github.kr328.clash.design.compose.component.ToolbarSpinner
 import com.github.kr328.clash.design.util.ValidatorAutoUpdateInterval
@@ -108,11 +127,15 @@ sealed interface PropertiesAction {
     data object CancelSecureOff : PropertiesAction
 }
 
+private val LOW_WINDOW_HEIGHT = 600.dp
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PropertiesScreen(
     state: PropertiesState,
     onAction: (PropertiesAction) -> Unit,
     modifier: Modifier = Modifier,
+    notices: NoticeState? = null,
 ) {
     val processing = state.processing != null
 
@@ -136,121 +159,160 @@ fun PropertiesScreen(
                 }
             }
         },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .verticalScroll(rememberScrollState()),
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 18.dp)) {
-                Tip(type = state.type)
+        bottomBar = {
+            // В низком альбомном окне клавиатура и так оставляет полям мало места — там сохраняет значок в шапке
+            val window = LocalWindowInfo.current.containerSize
+            val low = window.width > window.height &&
+                with(LocalDensity.current) { window.height.toDp() } < LOW_WINDOW_HEIGHT
 
-                Spacer(Modifier.height(16.dp))
-
-                OutlinedTextField(
-                    value = state.name,
-                    onValueChange = { onAction(PropertiesAction.NameChanged(it)) },
-                    label = { Text(stringResource(R.string.name)) },
-                    placeholder = { Text(state.nameShown) },
-                    singleLine = true,
-                    enabled = !processing,
-                    supportingText = if (state.name.isBlank()) {
-                        { Text(stringResource(R.string.clod_name_empty_shows, state.nameShown)) }
-                    } else {
-                        null
-                    },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Spacer(Modifier.height(12.dp))
-
-                val urlBroken = state.url.isNotBlank() && !isValidSource(state.type, state.url)
-
-                OutlinedTextField(
-                    value = state.url,
-                    onValueChange = { onAction(PropertiesAction.UrlChanged(it)) },
-                    label = {
-                        Text(stringResource(if (state.type == Profile.Type.Url) R.string.clod_sub_url_label else R.string.url))
-                    },
-                    placeholder = if (state.urlEditable) {
-                        { Text(stringResource(R.string.accept_http_content)) }
-                    } else {
-                        null
-                    },
-                    singleLine = true,
-                    enabled = state.urlEditable && !processing,
-                    isError = urlBroken,
-                    supportingText = if (urlBroken) {
-                        { Text(stringResource(R.string.accept_http_content)) }
-                    } else {
-                        null
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Next,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Spacer(Modifier.height(12.dp))
-
-                val intervalBroken = !ValidatorAutoUpdateInterval(state.intervalMinutes)
-
-                OutlinedTextField(
-                    value = state.intervalMinutes,
-                    onValueChange = { onAction(PropertiesAction.IntervalChanged(it)) },
-                    label = { Text(stringResource(R.string.auto_update)) },
-                    placeholder = { Text(stringResource(R.string.disabled)) },
-                    singleLine = true,
-                    enabled = state.intervalEditable && !processing,
-                    isError = intervalBroken,
-                    supportingText = {
-                        Text(
-                            when {
-                                intervalBroken -> stringResource(R.string.at_least_15_minutes)
-                                state.intervalEditable && !state.intervalManual ->
-                                    stringResource(R.string.clod_interval_by_panel)
-                                else -> stringResource(R.string.auto_update_minutes)
-                            },
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Number,
-                        imeAction = ImeAction.Done,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                if (state.intervalEditable && state.intervalManual) {
-                    TextButton(
-                        onClick = { onAction(PropertiesAction.IntervalFromPanel) },
+            Box(
+                modifier = Modifier.windowInsetsPadding(
+                    WindowInsets.navigationBars
+                        .union(WindowInsets.displayCutout)
+                        .union(WindowInsets.ime)
+                        .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                ),
+            ) {
+                AnimatedVisibility(visible = !(low && WindowInsets.isImeVisible)) {
+                    Button(
+                        onClick = { onAction(PropertiesAction.Commit) },
                         enabled = !processing,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp, vertical = 12.dp)
+                            .heightIn(min = 52.dp),
                     ) {
-                        Text(stringResource(R.string.clod_interval_from_panel))
+                        Text(stringResource(R.string.save))
                     }
                 }
+            }
+        },
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 18.dp)) {
+                    Tip(type = state.type)
 
-                Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(16.dp))
+
+                    OutlinedTextField(
+                        value = state.name,
+                        onValueChange = { onAction(PropertiesAction.NameChanged(it)) },
+                        label = { Text(stringResource(R.string.name)) },
+                        placeholder = { Text(state.nameShown) },
+                        singleLine = true,
+                        enabled = !processing,
+                        supportingText = if (state.name.isBlank()) {
+                            { Text(stringResource(R.string.clod_name_empty_shows, state.nameShown)) }
+                        } else {
+                            null
+                        },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
+                    val urlBroken = state.url.isNotBlank() && !isValidSource(state.type, state.url)
+
+                    OutlinedTextField(
+                        value = state.url,
+                        onValueChange = { onAction(PropertiesAction.UrlChanged(it)) },
+                        label = {
+                            Text(stringResource(if (state.type == Profile.Type.Url) R.string.clod_sub_url_label else R.string.url))
+                        },
+                        placeholder = if (state.urlEditable) {
+                            { Text(stringResource(R.string.accept_http_content)) }
+                        } else {
+                            null
+                        },
+                        singleLine = true,
+                        enabled = state.urlEditable && !processing,
+                        isError = urlBroken,
+                        supportingText = if (urlBroken) {
+                            { Text(stringResource(R.string.accept_http_content)) }
+                        } else {
+                            null
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            imeAction = ImeAction.Next,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
+                    val intervalBroken = !ValidatorAutoUpdateInterval(state.intervalMinutes)
+
+                    OutlinedTextField(
+                        value = state.intervalMinutes,
+                        onValueChange = { onAction(PropertiesAction.IntervalChanged(it)) },
+                        label = { Text(stringResource(R.string.auto_update)) },
+                        placeholder = { Text(stringResource(R.string.disabled)) },
+                        singleLine = true,
+                        enabled = state.intervalEditable && !processing,
+                        isError = intervalBroken,
+                        supportingText = {
+                            Text(
+                                when {
+                                    intervalBroken -> stringResource(R.string.at_least_15_minutes)
+                                    state.intervalEditable && !state.intervalManual ->
+                                        stringResource(R.string.clod_interval_by_panel)
+                                    else -> stringResource(R.string.auto_update_minutes)
+                                },
+                            )
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Done,
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    if (state.intervalEditable && state.intervalManual) {
+                        TextButton(
+                            onClick = { onAction(PropertiesAction.IntervalFromPanel) },
+                            enabled = !processing,
+                        ) {
+                            Text(stringResource(R.string.clod_interval_from_panel))
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                }
+
+                if (state.secureEditable) {
+                    SecureChannelRow(
+                        on = state.secure,
+                        chanKey = state.chanKey,
+                        enabled = !processing,
+                        onChange = { onAction(PropertiesAction.SecureChanged(it)) },
+                    )
+                }
+
+                ActionRow(
+                    title = stringResource(R.string.browse_files),
+                    subtitle = stringResource(R.string.browse_configuration_providers),
+                    icon = painterResource(R.drawable.ic_outline_folder),
+                    onClick = { onAction(PropertiesAction.BrowseFiles) },
+                )
+
+                Spacer(Modifier.height(24.dp))
             }
 
-            if (state.secureEditable) {
-                SecureChannelRow(
-                    on = state.secure,
-                    chanKey = state.chanKey,
-                    enabled = !processing,
-                    onChange = { onAction(PropertiesAction.SecureChanged(it)) },
+            if (notices != null) {
+                NoticeHost(
+                    state = notices,
+                    modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
-
-            ActionRow(
-                title = stringResource(R.string.browse_files),
-                subtitle = stringResource(R.string.browse_configuration_providers),
-                icon = painterResource(R.drawable.ic_outline_folder),
-                onClick = { onAction(PropertiesAction.BrowseFiles) },
-            )
-
-            Spacer(Modifier.height(24.dp))
         }
     }
 

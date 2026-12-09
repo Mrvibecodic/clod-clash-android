@@ -138,7 +138,8 @@
             android:name=".PropertiesActivity"
             android:configChanges="uiMode"
             android:exported="false"
-            android:label="@string/profile" />
+            android:label="@string/profile"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".LogsActivity"
             android:configChanges="uiMode"
