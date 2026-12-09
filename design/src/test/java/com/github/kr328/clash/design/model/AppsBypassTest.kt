@@ -2,7 +2,6 @@ package com.github.kr328.clash.design.model
 
 import com.github.kr328.clash.design.compose.screen.MainScreenState
 import com.github.kr328.clash.design.compose.screen.MainTab
-import com.github.kr328.clash.design.compose.screen.ReliabilityState
 import com.github.kr328.clash.design.compose.screen.SubScreen
 import com.github.kr328.clash.design.compose.screen.UpdateState
 import org.junit.Assert.assertEquals
@@ -109,7 +108,6 @@ class AppsBypassTest {
     @Test
     fun `лист ждёт, пока закроются другие окна и листы`() {
         assertFalse(asked.copy(notificationPrompt = true).appsSheetShown)
-        assertFalse(asked.copy(reliability = ReliabilityState(prompt = true)).appsSheetShown)
         assertFalse(asked.copy(freezeSheet = true).appsSheetShown)
         assertFalse(asked.copy(update = UpdateState(version = "1.0")).appsSheetShown)
     }

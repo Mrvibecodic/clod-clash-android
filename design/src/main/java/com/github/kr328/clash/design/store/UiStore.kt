@@ -16,6 +16,13 @@ class UiStore(context: Context) {
 
     private val appContext = context.applicationContext
 
+    init {
+        // Ключ подсказки, которой больше нет: стереть у старых установок
+        if (preferences.contains(LEGACY_RELIABILITY_ASKED)) {
+            preferences.edit().remove(LEGACY_RELIABILITY_ASKED).apply()
+        }
+    }
+
     // Нужно только тем, кто тумблер не трогал: у них ключа нет. Состояние значка
     // меняет лишь наш код и всегда вместе с ключом, поэтому хватает одного
     // обращения к системе на процесс, а не на каждый экран.
@@ -110,11 +117,6 @@ class UiStore(context: Context) {
         defaultValue = false,
     )
 
-    var reliabilityAsked: Boolean by store.boolean(
-        key = "reliability_asked",
-        defaultValue = false,
-    )
-
     fun favorites(profile: UUID): Set<String> {
         return store.provider.getStringSet(favoritesKey(profile), emptySet())
     }
@@ -167,6 +169,8 @@ class UiStore(context: Context) {
 
         private const val HIDE_APP_ICON = "hide_app_icon"
 
+        private const val LEGACY_RELIABILITY_ASKED = "reliability_asked"
+
         private val SETTING_KEYS = listOf(
             "enable_vpn",
             "dark_mode",
@@ -182,7 +186,6 @@ class UiStore(context: Context) {
             "access_control_system_app",
             "notifications_snoozed_at",
             "notifications_snoozes",
-            "reliability_asked",
         )
 
         val Context.mainActivityAlias: ComponentName

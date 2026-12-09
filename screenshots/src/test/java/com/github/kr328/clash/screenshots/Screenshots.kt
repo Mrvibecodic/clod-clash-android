@@ -41,7 +41,6 @@ import com.github.kr328.clash.design.compose.screen.NetworkSettingsState
 import com.github.kr328.clash.design.compose.screen.PropertiesScreen
 import com.github.kr328.clash.design.compose.screen.PropertiesState
 import com.github.kr328.clash.design.compose.screen.ProxyGroupState
-import com.github.kr328.clash.design.compose.screen.ReliabilityState
 import com.github.kr328.clash.design.compose.screen.ServersState
 import com.github.kr328.clash.design.compose.screen.SessionStats
 import com.github.kr328.clash.design.compose.screen.SubScreen
@@ -505,15 +504,6 @@ class Screenshots {
         MainScreen(
             state = state().copy(update = UpdateState(version = UPDATE_VERSION, sizeBytes = UPDATE_SIZE, notes = NOTES)),
             onAction = {},
-        )
-    }
-
-    @Test
-    fun reliability() = shootScreen("reliability") {
-        MainScreen(
-            state = state(status = ConnectionStatus.Connected).copy(reliability = ReliabilityState(prompt = true)),
-            onAction = {},
-            session = { session(42) },
         )
     }
 

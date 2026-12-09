@@ -20,6 +20,7 @@ import com.github.kr328.clash.design.compose.screen.MainAction
 import com.github.kr328.clash.design.compose.screen.MainScreen
 import com.github.kr328.clash.design.compose.screen.MainScreenState
 import com.github.kr328.clash.design.compose.screen.ProxyGroupState
+import com.github.kr328.clash.design.compose.screen.ReliabilityState
 import com.github.kr328.clash.design.compose.screen.SessionStats
 import com.github.kr328.clash.design.compose.screen.SubScreen
 import com.github.kr328.clash.design.compose.screen.SubscriptionItem
@@ -89,7 +90,6 @@ class MainDesign(
         data object DismissNotifications : Request
         data object ReliabilityAllowBattery : Request
         data object ReliabilityOpenVpnSettings : Request
-        data object ReliabilityDismiss : Request
     }
 
     private var state by mutableStateOf(initial)
@@ -112,7 +112,6 @@ class MainDesign(
             MainAction.DismissNotifications -> request(Request.DismissNotifications)
             MainAction.ReliabilityAllowBattery -> request(Request.ReliabilityAllowBattery)
             MainAction.ReliabilityOpenVpnSettings -> request(Request.ReliabilityOpenVpnSettings)
-            MainAction.ReliabilityDismiss -> request(Request.ReliabilityDismiss)
             MainAction.AppsBypassLater -> state = state.copy(appsPrompt = false)
             MainAction.AppsBypassChoose -> {
                 state = state.copy(appsPrompt = false)
@@ -254,14 +253,10 @@ class MainDesign(
         }
     }
 
-    suspend fun setReliability(batteryIgnored: Boolean, alwaysOn: Boolean?, prompt: Boolean? = null) {
+    suspend fun setReliability(batteryIgnored: Boolean, alwaysOn: Boolean?) {
         withContext(Dispatchers.Main) {
             state = state.copy(
-                reliability = state.reliability.copy(
-                    prompt = prompt ?: state.reliability.prompt,
-                    batteryIgnored = batteryIgnored,
-                    alwaysOn = alwaysOn,
-                ),
+                reliability = ReliabilityState(batteryIgnored = batteryIgnored, alwaysOn = alwaysOn),
             )
         }
     }
@@ -372,9 +367,6 @@ class MainDesign(
 
     val freezeSheetOpen: Boolean
         get() = state.freezeSheet
-
-    val reliabilityPromptOpen: Boolean
-        get() = state.reliability.prompt
 
     val appsPromptOpen: Boolean
         get() = state.appsPrompt

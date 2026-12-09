@@ -143,12 +143,6 @@ class MainActivity : BaseActivity<MainDesign>() {
         // Лист о приложениях после пересоздания экрана на виду — каким был, а не заново
         appsPromptKept = restored?.containsKey(KEY_APPS_PROMPT) == true
 
-        // Открытый до пересоздания лист надёжности — сразу со своими данными,
-        // а не пустым, чтобы кнопки не перескакивали
-        if (restored?.getBoolean(KEY_RELIABILITY_PROMPT) == true) {
-            design.fetchReliability(prompt = true)
-        }
-
         // Выбор, не успевший уйти в ядро с прежнего экрана, досылается раньше,
         // чем этот экран что-либо прочитает или применит.
         selectionFlush?.join()
@@ -434,9 +428,8 @@ class MainActivity : BaseActivity<MainDesign>() {
 
                             work.trySend { design.fetchOwedAppsBypass() }
 
-                            if (!uiStore.reliabilityAsked) {
-                                launch { design.fetchReliability(prompt = true) }
-                            }
+                            // «Постоянный VPN» служба узнаёт только при старте туннеля
+                            work.trySend { design.fetchReliability() }
 
                             if (UpdatePrompt.shouldCheckInBackground(this@MainActivity)) {
                                 UpdateTask.check(this@MainActivity, manual = false)
@@ -742,24 +735,13 @@ class MainActivity : BaseActivity<MainDesign>() {
                         MainDesign.Request.DismissNotifications ->
                             design.setNotificationPrompt(false)
                         MainDesign.Request.ReliabilityAllowBattery -> {
-                            uiStore.reliabilityAsked = true
-
                             launch {
                                 requestBatteryException()
 
                                 design.fetchReliability()
                             }
                         }
-                        MainDesign.Request.ReliabilityOpenVpnSettings -> {
-                            uiStore.reliabilityAsked = true
-
-                            openVpnSettings()
-                        }
-                        MainDesign.Request.ReliabilityDismiss -> {
-                            uiStore.reliabilityAsked = true
-
-                            design.fetchReliability(prompt = false)
-                        }
+                        MainDesign.Request.ReliabilityOpenVpnSettings -> openVpnSettings()
                         is MainDesign.Request.SetSubscriptionGroup -> work.trySend {
                             patchSubscriptionGroup(request.profile.uuid, request.group)
 
@@ -1827,7 +1809,6 @@ class MainActivity : BaseActivity<MainDesign>() {
         private const val KEY_FREEZE_SHEET = "freeze_sheet"
         private const val KEY_PROVIDER_VALUES = "provider_values"
         private const val KEY_PROVIDER_VALUES_PENDING = "provider_values_pending"
-        private const val KEY_RELIABILITY_PROMPT = "reliability_prompt"
         private const val KEY_APPS_PROMPT = "apps_prompt"
     }
 
@@ -2198,9 +2179,8 @@ class MainActivity : BaseActivity<MainDesign>() {
         }
     }
 
-    // prompt — показать или убрать вопрос; null — оставить как есть
-    private suspend fun MainDesign.fetchReliability(prompt: Boolean? = null) {
-        setReliability(batteryIgnored = isBatteryIgnored(), alwaysOn = alwaysOnState(), prompt = prompt)
+    private suspend fun MainDesign.fetchReliability() {
+        setReliability(batteryIgnored = isBatteryIgnored(), alwaysOn = alwaysOnState())
     }
 
     private fun startSettings(vararg intents: Intent): Boolean {
@@ -2673,7 +2653,6 @@ class MainActivity : BaseActivity<MainDesign>() {
 
         outState.putString(KEY_PROVIDER_VALUES, (shown ?: providerValuesChecking)?.toString())
         outState.putBoolean(KEY_PROVIDER_VALUES_PENDING, shown == null && providerValuesChecking != null)
-        outState.putBoolean(KEY_RELIABILITY_PROMPT, design.reliabilityPromptOpen)
         if (isChangingConfigurations) outState.putBoolean(KEY_APPS_PROMPT, design.appsPromptOpen)
     }
 

@@ -287,7 +287,7 @@ data class MainScreenState(
     // Лист о приложениях — на Главной и не поверх другого окна или листа
     val appsSheetShown: Boolean
         get() = appsPrompt && selectedTab == MainTab.Home && subScreen == null && update == null &&
-            !notificationPrompt && !reliability.prompt && !freezeSheet
+            !notificationPrompt && !freezeSheet
 
     val backGoesHome: Boolean
         get() = selectedTab != MainTab.Home && subScreen == null
@@ -355,7 +355,6 @@ sealed interface MainAction {
     data object DismissNotifications : MainAction
     data object ReliabilityAllowBattery : MainAction
     data object ReliabilityOpenVpnSettings : MainAction
-    data object ReliabilityDismiss : MainAction
     data object AppsBypassChoose : MainAction
     data object AppsBypassLater : MainAction
 }
@@ -406,10 +405,6 @@ fun MainScreen(
 
             if (state.notificationPrompt) {
                 NotificationPromptDialog(onAction)
-            }
-
-            if (state.reliability.prompt) {
-                ReliabilitySheet(state.reliability, onAction)
             }
 
             if (state.freezeSheet) {
