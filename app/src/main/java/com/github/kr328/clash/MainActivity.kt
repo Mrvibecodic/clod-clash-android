@@ -72,6 +72,7 @@ import com.github.kr328.clash.util.queryPanelInfo
 import com.github.kr328.clash.util.querySubscriptionGroups
 import com.github.kr328.clash.design.compose.screen.MainTab
 import com.github.kr328.clash.design.compose.screen.MainScreenState
+import com.github.kr328.clash.design.compose.screen.ReliabilityState
 import com.github.kr328.clash.design.compose.screen.SubScreen
 import com.github.kr328.clash.design.compose.screen.SubscriptionsState
 import com.github.kr328.clash.design.ui.ToastDuration
@@ -364,8 +365,6 @@ class MainActivity : BaseActivity<MainDesign>() {
 
                                 design.showAddedProfile()
 
-                                design.fetchReliability()
-
                                 if (design.selectedTab == MainTab.Servers &&
                                     shouldAutoHealthCheck(
                                         clashRunning = clashRunning,
@@ -394,6 +393,9 @@ class MainActivity : BaseActivity<MainDesign>() {
 
                             // Отдельно: сбой чтения выше не лишает входа листа о приложениях
                             work.trySend { design.fetchOwedAppsBypass() }
+
+                            // И не оставляет старыми батарею и постоянный VPN
+                            work.trySend { design.fetchReliability() }
                         }
                         Event.ClashStop -> {
                             stopRequestedAt = null
@@ -738,7 +740,7 @@ class MainActivity : BaseActivity<MainDesign>() {
                             launch {
                                 requestBatteryException()
 
-                                design.fetchReliability()
+                                design.fetchBattery()
                             }
                         }
                         MainDesign.Request.ReliabilityOpenVpnSettings -> openVpnSettings()
@@ -1231,6 +1233,16 @@ class MainActivity : BaseActivity<MainDesign>() {
         if (isFinishing || isChangingConfigurations) handOffSelections()
 
         super.onStop()
+    }
+
+    // Окна рядом (разделённый экран, окна на планшете и ПК) экран не перезапускают:
+    // ограничение батареи могли снять в соседнем окне
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+
+        val design = design ?: return
+
+        if (hasFocus) launch { reportFailures("Battery") { design.fetchBattery() } }
     }
 
     override fun onDestroy() {
@@ -2179,8 +2191,15 @@ class MainActivity : BaseActivity<MainDesign>() {
         }
     }
 
+    private suspend fun MainDesign.fetchBattery() {
+        setBatteryIgnored(isBatteryIgnored())
+    }
+
+    // Батарея — раньше чтения службы: его сбой не оставляет её старой
     private suspend fun MainDesign.fetchReliability() {
-        setReliability(batteryIgnored = isBatteryIgnored(), alwaysOn = alwaysOnState())
+        fetchBattery()
+
+        setAlwaysOn(alwaysOnState())
     }
 
     private fun startSettings(vararg intents: Intent): Boolean {
@@ -2627,7 +2646,10 @@ class MainActivity : BaseActivity<MainDesign>() {
             else -> ConnectionStatus.Disconnected
         }
 
-        val bundle = restored ?: return MainScreenState(status = status, about = about)
+        // Батарея — сразу, чтобы строка в «Ещё» не мигала «Ограничено»
+        val reliability = ReliabilityState(batteryIgnored = isBatteryIgnored())
+
+        val bundle = restored ?: return MainScreenState(status = status, about = about, reliability = reliability)
 
         return MainScreenState(
             status = status,
@@ -2636,6 +2658,7 @@ class MainActivity : BaseActivity<MainDesign>() {
             subscriptions = SubscriptionsState(selectedGroup = bundle.getString(KEY_SUB_GROUP)),
             about = about,
             appsPrompt = bundle.getBoolean(KEY_APPS_PROMPT),
+            reliability = reliability,
         )
     }
 

@@ -20,7 +20,6 @@ import com.github.kr328.clash.design.compose.screen.MainAction
 import com.github.kr328.clash.design.compose.screen.MainScreen
 import com.github.kr328.clash.design.compose.screen.MainScreenState
 import com.github.kr328.clash.design.compose.screen.ProxyGroupState
-import com.github.kr328.clash.design.compose.screen.ReliabilityState
 import com.github.kr328.clash.design.compose.screen.SessionStats
 import com.github.kr328.clash.design.compose.screen.SubScreen
 import com.github.kr328.clash.design.compose.screen.SubscriptionItem
@@ -253,11 +252,15 @@ class MainDesign(
         }
     }
 
-    suspend fun setReliability(batteryIgnored: Boolean, alwaysOn: Boolean?) {
+    suspend fun setBatteryIgnored(ignored: Boolean) {
         withContext(Dispatchers.Main) {
-            state = state.copy(
-                reliability = ReliabilityState(batteryIgnored = batteryIgnored, alwaysOn = alwaysOn),
-            )
+            state = state.copy(reliability = state.reliability.copy(batteryIgnored = ignored))
+        }
+    }
+
+    suspend fun setAlwaysOn(alwaysOn: Boolean?) {
+        withContext(Dispatchers.Main) {
+            state = state.copy(reliability = state.reliability.copy(alwaysOn = alwaysOn))
         }
     }
 
