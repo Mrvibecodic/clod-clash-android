@@ -637,7 +637,7 @@
     <string name="clod_reliability_always_on">Постоянное соединение</string>
     <string name="clod_reliability_always_on_enabled">Включено</string>
     <string name="clod_reliability_always_on_disabled">Не включено · в системе — «Постоянный VPN»</string>
-    <string name="clod_reliability_always_on_unknown">Проверится после первого подключения</string>
+    <string name="clod_reliability_always_on_unknown">Проверится после подключения через VPN</string>
     <string name="clod_reliability_always_on_manual">Включите в настройках системы: «Постоянный VPN»</string>
     <string name="clod_reliability_no_settings">На этом устройстве нужный экран настроек недоступен</string>
     <string name="clod_notify_blocked">Уведомления запрещены в системе. Пока запрет держится, приложение не покажет ни состояние туннеля, ни напоминания о подписке, ни уведомления о новых версиях.</string>

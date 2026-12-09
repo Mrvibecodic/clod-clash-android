@@ -84,6 +84,9 @@ class GuardedClashManager(private val delegate: IClashManager) : IClashManager {
     override fun reloadGeoData() =
         guardSync("reloadGeoData") { delegate.reloadGeoData() }
 
+    override fun queryAlwaysOn(): Int =
+        guardSync("queryAlwaysOn") { delegate.queryAlwaysOn() }
+
     override fun setLogObserver(observer: ILogObserver?) =
         guardSync("setLogObserver") { delegate.setLogObserver(observer) }
 

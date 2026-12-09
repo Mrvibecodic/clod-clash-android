@@ -430,7 +430,8 @@ class MainActivity : BaseActivity<MainDesign>() {
 
                             work.trySend { design.fetchOwedAppsBypass() }
 
-                            // «Постоянный VPN» служба узнаёт только при старте туннеля
+                            // Поднятый туннель знает «Постоянный VPN» точно; в режиме
+                            // только прокси останется прежнее значение
                             work.trySend { design.fetchReliability() }
 
                             if (UpdatePrompt.shouldCheckInBackground(this@MainActivity)) {
@@ -1822,6 +1823,8 @@ class MainActivity : BaseActivity<MainDesign>() {
         private const val KEY_PROVIDER_VALUES = "provider_values"
         private const val KEY_PROVIDER_VALUES_PENDING = "provider_values_pending"
         private const val KEY_APPS_PROMPT = "apps_prompt"
+        private const val KEY_ALWAYS_ON = "always_on"
+        private const val ALWAYS_ON_WAIT_MS = 2_000L
     }
 
     // Главная украшается по тумблеру и своим часам; стартовый экран система
@@ -2184,7 +2187,21 @@ class MainActivity : BaseActivity<MainDesign>() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q)
             return null
 
-        return when (ServiceSettings.access { vpnAlwaysOn }) {
+        // Без подключения служба знает только последнее значение. Не привязанную
+        // службу дольше пары секунд не ждать — тогда читать сохранённое
+        val live = if (clashRunning) {
+            try {
+                withTimeoutOrNull(ALWAYS_ON_WAIT_MS) { withClash(retry = false) { queryAlwaysOn() } }
+            } catch (e: ServiceUnavailableException) {
+                null
+            }
+        } else {
+            null
+        }
+
+        val value = live ?: ServiceSettings.access { vpnAlwaysOn }
+
+        return when (value) {
             1 -> true
             0 -> false
             else -> null
@@ -2646,8 +2663,11 @@ class MainActivity : BaseActivity<MainDesign>() {
             else -> ConnectionStatus.Disconnected
         }
 
-        // Батарея — сразу, чтобы строка в «Ещё» не мигала «Ограничено»
-        val reliability = ReliabilityState(batteryIgnored = isBatteryIgnored())
+        // Батарея — сразу, постоянный VPN — с прошлого экрана: строки в «Ещё» не мигают
+        val reliability = ReliabilityState(
+            batteryIgnored = isBatteryIgnored(),
+            alwaysOn = restored?.takeIf { it.containsKey(KEY_ALWAYS_ON) }?.getBoolean(KEY_ALWAYS_ON),
+        )
 
         val bundle = restored ?: return MainScreenState(status = status, about = about, reliability = reliability)
 
@@ -2677,6 +2697,7 @@ class MainActivity : BaseActivity<MainDesign>() {
         outState.putString(KEY_PROVIDER_VALUES, (shown ?: providerValuesChecking)?.toString())
         outState.putBoolean(KEY_PROVIDER_VALUES_PENDING, shown == null && providerValuesChecking != null)
         if (isChangingConfigurations) outState.putBoolean(KEY_APPS_PROMPT, design.appsPromptOpen)
+        design.alwaysOn?.let { outState.putBoolean(KEY_ALWAYS_ON, it) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

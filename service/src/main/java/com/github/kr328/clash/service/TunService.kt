@@ -114,6 +114,10 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
 
                                     tun.open(it.uuid)
 
+                                    up = Live(self)
+
+                                    refreshAlwaysOn(store)
+
                                     openedAt = SystemClock.elapsedRealtime()
 
                                     restoreUnderlying()
@@ -180,6 +184,9 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
                                 openedAt = SystemClock.elapsedRealtime()
 
                                 restoreUnderlying()
+
+                                // Пока VPN был снят, ответ мог записаться ложным
+                                refreshAlwaysOn(store)
                             }
                         }
 
@@ -205,6 +212,8 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
         } finally {
             withContext(NonCancellable) {
                 session.beginStop()
+
+                up = null
 
                 StatusProvider.tunnelOnlySelf = null
 
@@ -235,10 +244,6 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
             }
 
             return session.rejectStart()
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ServiceStore(this).vpnAlwaysOn = if (alwaysOn) 1 else 0
         }
 
         session.systemStarted = alwaysOn
@@ -507,6 +512,32 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
     private class EstablishRejected(message: String) : IllegalStateException(message)
 
     companion object {
+        // Про «Постоянный VPN» система отвечает только поднятому VPN, а включают и
+        // выключают его, не перезапуская туннель, — спрашивать поднятый туннель
+        @Volatile
+        private var up: Live? = null
+
+        // Своя на каждую сессию: ответ прошлой сессии в новую не запишется
+        private class Live(val service: TunService)
+
+        fun refreshAlwaysOn(store: ServiceStore) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+
+            val live = up ?: return
+
+            // Ради надписи туннель не гасить
+            val alwaysOn = try {
+                live.service.isAlwaysOn
+            } catch (e: RuntimeException) {
+                Log.w("Query always-on VPN: $e", e)
+
+                return
+            }
+
+            // Ответ, пойманный посреди остановки, не годится
+            if (up === live) store.vpnAlwaysOn = if (alwaysOn) 1 else 0
+        }
+
         private const val TUN_SETTLE_MS = 30_000L
         private const val TUN_MTU = 9000
         private const val TUN_SUBNET_PREFIX = 30

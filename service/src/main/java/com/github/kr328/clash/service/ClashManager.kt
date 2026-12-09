@@ -213,6 +213,12 @@ class ClashManager(private val context: Context) : IClashManager,
         Clash.reloadGeoData()
     }
 
+    override fun queryAlwaysOn(): Int {
+        TunService.refreshAlwaysOn(store)
+
+        return store.vpnAlwaysOn
+    }
+
     override suspend fun healthCheck(group: String) {
         return Clash.healthCheck(group).await()
     }

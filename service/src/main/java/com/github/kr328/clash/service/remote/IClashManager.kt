@@ -37,5 +37,9 @@ interface IClashManager {
 
     fun reloadGeoData()
 
+    // «Постоянный VPN» Android 10+: при поднятом туннеле — текущий, иначе последний
+    // известный; 1 — включён, 0 — нет, -1 — подключений ещё не было
+    fun queryAlwaysOn(): Int
+
     fun setLogObserver(observer: ILogObserver?)
 }

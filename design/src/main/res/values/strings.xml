@@ -634,7 +634,7 @@
     <string name="clod_reliability_always_on">Always-on connection</string>
     <string name="clod_reliability_always_on_enabled">Enabled</string>
     <string name="clod_reliability_always_on_disabled">Not enabled · “Always-on VPN” in system settings</string>
-    <string name="clod_reliability_always_on_unknown">Checked after the first connection</string>
+    <string name="clod_reliability_always_on_unknown">Checked after connecting through the VPN</string>
     <string name="clod_reliability_always_on_manual">Turn on “Always-on VPN” in system settings</string>
     <string name="clod_reliability_no_settings">The required settings screen is not available on this device</string>
     <string name="clod_notify_blocked">Notifications are blocked in system settings. While the block holds, the app cannot show the tunnel state, subscription reminders or new version notices.</string>

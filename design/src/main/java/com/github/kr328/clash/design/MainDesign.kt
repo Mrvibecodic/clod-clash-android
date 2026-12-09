@@ -374,6 +374,9 @@ class MainDesign(
     val appsPromptOpen: Boolean
         get() = state.appsPrompt
 
+    val alwaysOn: Boolean?
+        get() = state.reliability.alwaysOn
+
     suspend fun setProxyGroupNames(
         names: List<String>,
         offline: Boolean = false,
