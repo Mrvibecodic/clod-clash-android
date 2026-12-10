@@ -125,6 +125,8 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
                                     opened = true
 
                                     session.notifyReady()
+
+                                    StaticNotificationModule.cancelAlwaysOnBusy(self)
                                 }
 
                                 false
@@ -233,20 +235,11 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
 
         ServiceLog.mark("TunService: create, running = ${StatusProvider.serviceRunning}")
 
-        val alwaysOn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && isAlwaysOn
-
         session.claimUserIntent()
 
         if (StatusProvider.serviceRunning) {
-            // Постоянный VPN стучится, пока служба ещё поднимается — сказать, почему отказ
-            if (!StatusProvider.serviceReady && alwaysOn) {
-                StaticNotificationModule.notifyStartFailed(this, getString(R.string.clod_always_on_busy))
-            }
-
             return session.rejectStart()
         }
-
-        session.systemStarted = alwaysOn
 
         StaticNotificationModule.createNotificationChannel(this)
 
@@ -254,12 +247,27 @@ class TunService : VpnService(), CoroutineScope by CoroutineScope(Dispatchers.De
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val alwaysOnStart = isAlwaysOnStart(intent?.action)
+
         ServiceLog.mark(
             "TunService: start command $startId, restarted by system = ${intent == null}, " +
-                "rejected = ${session.rejected}, stopped = ${session.stopped}"
+                "always-on = $alwaysOnStart, rejected = ${session.rejected}, stopped = ${session.stopped}"
         )
 
-        val unattended = intent?.getBooleanExtra(Intents.EXTRA_UNATTENDED, false) == true
+        // Постоянный VPN стучится, пока работает режим «только прокси», — сказать,
+        // почему отказ; своё уведомление, его не снимет подъём той службы
+        if (alwaysOnStart && session.rejected) {
+            StaticNotificationModule.notifyStartFailed(
+                this,
+                getString(R.string.clod_always_on_busy),
+                R.string.clod_always_on_busy_title,
+                R.id.nf_always_on_busy,
+                alertOnce = true,
+            )
+        }
+
+        // Старт постоянным VPN — без экрана: сбой показать уведомлением
+        val unattended = alwaysOnStart || intent?.getBooleanExtra(Intents.EXTRA_UNATTENDED, false) == true
 
         return when (session.onStartCommand(intent == null, unattended, startId)) {
             StartCommandOutcome.StopSticky, StartCommandOutcome.StopStartFailed -> START_NOT_STICKY

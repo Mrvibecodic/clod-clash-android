@@ -245,7 +245,17 @@ class StaticNotificationModule(service: Service) : Module<Unit>(service) {
             NotificationManagerCompat.from(service).cancel(R.id.nf_clash_start_failed)
         }
 
-        fun notifyStartFailed(service: Context, rawReason: String, title: Int = R.string.clod_start_failed) {
+        fun cancelAlwaysOnBusy(service: Service) {
+            NotificationManagerCompat.from(service).cancel(R.id.nf_always_on_busy)
+        }
+
+        fun notifyStartFailed(
+            service: Context,
+            rawReason: String,
+            title: Int = R.string.clod_start_failed,
+            id: Int = R.id.nf_clash_start_failed,
+            alertOnce: Boolean = false,
+        ) {
             val reason = Redact.text(rawReason)
 
             val notification =
@@ -256,6 +266,7 @@ class StaticNotificationModule(service: Service) : Module<Unit>(service) {
                     // Звук — у канала, а каналов до Android 8 нет: там его даёт
                     // само уведомление (с 8-й версии флаг игнорируется)
                     .setDefaults(NotificationCompat.DEFAULT_SOUND)
+                    .setOnlyAlertOnce(alertOnce)
                     .setContentTitle(service.getText(title))
                     .setContentText(reason)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(reason))
@@ -279,7 +290,7 @@ class StaticNotificationModule(service: Service) : Module<Unit>(service) {
                         .build()
                 )
 
-                manager.notify(R.id.nf_clash_start_failed, notification)
+                manager.notify(id, notification)
             }
         }
     }

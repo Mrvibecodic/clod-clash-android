@@ -13,7 +13,8 @@
     <string name="clod_tun_establish_rejected">The system did not allow the tunnel to be created. Try connecting again</string>
     <string name="clod_crash_loop">The service was restarted by the system %1$d times in a row. Automatic restart is paused — open the app and connect again</string>
     <string name="clod_foreground_denied">The system did not allow the service to start in the background. Open the app and connect again</string>
-    <string name="clod_always_on_busy">Always-on VPN cannot start while the proxy-only mode is active. Turn off always-on VPN or enable “Route system traffic”</string>
+    <string name="clod_always_on_busy_title">Always-on VPN did not start</string>
+    <string name="clod_always_on_busy">Always-on VPN needs “Route system traffic”: turn it on in More → Network and reconnect, or turn off always-on VPN in the Android settings</string>
     <string name="profile_process_status">Subscription update progress</string>
     <string name="profile_process_result">Subscription update result</string>
     <string name="profile_process_error">Subscription update errors</string>

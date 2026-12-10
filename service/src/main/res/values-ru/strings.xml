@@ -11,7 +11,8 @@
     <string name="clod_tun_establish_rejected">Система не дала создать туннель. Попробуйте подключиться ещё раз</string>
     <string name="clod_crash_loop">Система перезапустила службу %1$d раза подряд. Автоперезапуск приостановлен — откройте приложение и подключитесь снова</string>
     <string name="clod_foreground_denied">Система не разрешила запустить службу в фоне. Откройте приложение и подключитесь снова</string>
-    <string name="clod_always_on_busy">Постоянный VPN не может запуститься, пока включён режим «только прокси». Отключите постоянный VPN или включите «Маршрутизировать системный трафик»</string>
+    <string name="clod_always_on_busy_title">Постоянный VPN не запустился</string>
+    <string name="clod_always_on_busy">Постоянному VPN нужен включённый «Маршрутизировать системный трафик»: включите его в «Ещё → Сеть» и подключитесь заново или выключите постоянный VPN в настройках Android</string>
     <string name="profile_process_status">Ход обновления подписки</string>
     <string name="profile_process_result">Итог обновления подписки</string>
     <string name="profile_process_error">Ошибки обновления подписки</string>

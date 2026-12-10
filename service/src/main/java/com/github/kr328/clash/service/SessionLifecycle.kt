@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.VpnService
 import android.os.SystemClock
 import androidx.core.app.ServiceCompat
 import com.github.kr328.clash.common.Global
@@ -61,6 +62,10 @@ fun startCommandOutcome(
     stopped -> StartCommandOutcome.StartSession
     else -> StartCommandOutcome.Ignore
 }
+
+// Постоянный VPN система запускает с этим действием, свои запуски — без него.
+// Спросить isAlwaysOn при старте нельзя: система отвечает только поднятому VPN
+fun isAlwaysOnStart(action: String?): Boolean = action == VpnService.SERVICE_INTERFACE
 
 // Заголовок уведомления об остановке с причиной; null — молча (сессию
 // пользователь запускал с экрана, и она не поднялась: причину покажет экран)
