@@ -12,7 +12,11 @@ import com.github.kr328.clash.design.compose.screen.AddProfileState
 import com.github.kr328.clash.design.compose.screen.AddProfileStep
 import com.github.kr328.clash.design.model.ChannelStage
 import com.github.kr328.clash.design.model.text
+import com.github.kr328.clash.design.ui.ToastDuration
+import com.github.kr328.clash.design.util.clipboardText
+import com.github.kr328.clash.design.util.firstLineOf
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class AddProfileDesign(
@@ -48,6 +52,15 @@ class AddProfileDesign(
             is AddProfileAction.UrlChanged -> state = state.copy(url = action.url, error = null, errorDetail = null)
             AddProfileAction.Submit -> requests.trySend(Request.Submit(state.url))
             AddProfileAction.OtherWays -> requests.trySend(Request.OtherWays)
+            AddProfileAction.Paste -> {
+                val link = firstLineOf(context.clipboardText())
+
+                if (link == null) {
+                    launch { showToast(R.string.clod_clipboard_empty, ToastDuration.Short) }
+                } else {
+                    state = state.copy(url = link, error = null, errorDetail = null)
+                }
+            }
         }
     }
 

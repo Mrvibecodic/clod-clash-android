@@ -277,6 +277,8 @@
     <string name="clod_sub_url_label">Ссылка на подписку</string>
     <string name="clod_sub_url_hint">Ссылку выдаёт провайдер. Всё остальное подтянется само.</string>
     <string name="clod_sub_other_ways">Другие способы импорта</string>
+    <string name="clod_sub_paste">Вставить ссылку из буфера</string>
+    <string name="clod_clipboard_empty">В буфере обмена нет текста</string>
     <string name="clod_sub_fetch_failed">Не удалось загрузить подписку</string>
     <string name="clod_sub_import_busy">Ещё загружается другая подписка. Дождитесь, пока она закончит</string>
     <string name="clod_name_too_long">Название длиннее %1$d символов</string>
