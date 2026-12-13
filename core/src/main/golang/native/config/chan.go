@@ -99,8 +99,10 @@ func chanClient(direct bool) *http.Client {
 				return nil, errChanFingerprint
 			}
 
-			tlsConn := tlsC.UClient(conn, tlsC.UConfig(config), fingerprint)
-			if err := tlsC.BuildWebsocketHandshakeState(tlsConn); err != nil {
+			uConfig := tlsC.UConfig(config)
+
+			tlsConn := tlsC.UClient(conn, uConfig, fingerprint)
+			if err := tlsC.BuildWebsocketHandshakeState(tlsConn, uConfig); err != nil {
 				_ = conn.Close()
 
 				return nil, err
