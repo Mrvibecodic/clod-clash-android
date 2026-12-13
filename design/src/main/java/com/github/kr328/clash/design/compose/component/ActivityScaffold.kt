@@ -25,6 +25,10 @@ fun ActivityScaffold(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
+    // Вместо заголовка, например поле поиска
+    titleContent: (@Composable () -> Unit)? = null,
+    // Подпись стрелки, если она не уводит с экрана, а, например, закрывает поиск
+    backDescription: String? = null,
     bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -34,17 +38,21 @@ fun ActivityScaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = title,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (titleContent != null) {
+                        titleContent()
+                    } else {
+                        Text(
+                            text = title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
                             painter = painterResource(R.drawable.ic_baseline_arrow_back),
-                            contentDescription = stringResource(R.string.clod_back),
+                            contentDescription = backDescription ?: stringResource(R.string.clod_back),
                         )
                     }
                 },
