@@ -127,11 +127,7 @@ object UpdateTask {
                         if (it is State.Downloading) State.Ready(available) else it
                     }
 
-                    if (before !is State.Downloading) {
-                        apk.delete()
-
-                        return@launch
-                    }
+                    if (before !is State.Downloading) return@launch
 
                     try {
                         ApkInstaller.install(app, apk)

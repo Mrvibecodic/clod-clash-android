@@ -146,10 +146,18 @@ object ApkInstaller {
         return runCatching { manager.notify(CONFIRM_NOTIFICATION_ID, notification) }.isSuccess
     }
 
-    private fun finish(context: Context) {
+    // Установку отменили или не довели до окна системы — проверенный файл
+    // остаётся: следующее «Обновить» поставит его без повторной загрузки.
+    // Отказ системы и нехватка места — файл убирается
+    internal fun keepsApk(outcome: UpdateTask.InstallOutcome): Boolean =
+        outcome == UpdateTask.InstallOutcome.Returned
+
+    private fun finish(context: Context, outcome: UpdateTask.InstallOutcome) {
         NotificationManagerCompat.from(context).cancel(CONFIRM_NOTIFICATION_ID)
 
-        Updater.apkFile(context).delete()
+        if (!keepsApk(outcome)) Updater.apkFile(context).delete()
+
+        UpdateTask.installFinished(outcome)
     }
 
     private fun abandon(context: Context, intent: Intent) {
@@ -166,9 +174,7 @@ object ApkInstaller {
             if (intent.action == "${context.packageName}.$ACTION_CONFIRM_DISMISSED") {
                 abandon(context, intent)
 
-                finish(context)
-
-                UpdateTask.installFinished(UpdateTask.InstallOutcome.Returned)
+                finish(context, UpdateTask.InstallOutcome.Returned)
 
                 return
             }
@@ -185,9 +191,7 @@ object ApkInstaller {
                     if (confirm == null) {
                         abandon(context, intent)
 
-                        finish(context)
-
-                        UpdateTask.installFinished(UpdateTask.InstallOutcome.Returned)
+                        finish(context, UpdateTask.InstallOutcome.Returned)
 
                         return
                     }
@@ -206,38 +210,28 @@ object ApkInstaller {
 
                     abandon(context, intent)
 
-                    finish(context)
-
-                    UpdateTask.installFinished(UpdateTask.InstallOutcome.Returned)
+                    finish(context, UpdateTask.InstallOutcome.Returned)
                 }
 
                 PackageInstaller.STATUS_SUCCESS -> {
                     Log.i("$TAG: обновление установлено")
-                    finish(context)
-
-                    UpdateTask.installFinished(UpdateTask.InstallOutcome.Installed)
+                    finish(context, UpdateTask.InstallOutcome.Installed)
                 }
 
                 PackageInstaller.STATUS_FAILURE_ABORTED -> {
                     Log.i("$TAG: установка отменена")
-                    finish(context)
-
-                    UpdateTask.installFinished(UpdateTask.InstallOutcome.Returned)
+                    finish(context, UpdateTask.InstallOutcome.Returned)
                 }
 
                 PackageInstaller.STATUS_FAILURE_STORAGE -> {
                     Log.w("$TAG: установка не удалась, нет места")
-                    finish(context)
-
-                    UpdateTask.installFinished(UpdateTask.InstallOutcome.NoSpace)
+                    finish(context, UpdateTask.InstallOutcome.NoSpace)
                 }
 
                 else -> {
                     val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                     Log.w("$TAG: установка не удалась, status=$status, $message")
-                    finish(context)
-
-                    UpdateTask.installFinished(UpdateTask.InstallOutcome.Refused(message))
+                    finish(context, UpdateTask.InstallOutcome.Refused(message))
                 }
             }
         }

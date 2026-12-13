@@ -14,6 +14,8 @@ import com.github.kr328.clash.remote.Remote
 import com.github.kr328.clash.service.ProfileUpdateWorker
 import com.github.kr328.clash.service.util.sendServiceRecreated
 import com.github.kr328.clash.update.UpdateNotice
+import com.github.kr328.clash.update.Updater
+import kotlinx.coroutines.launch
 import com.github.kr328.clash.design.store.UiStore
 import com.github.kr328.clash.design.store.UiStore.Companion.mainActivityAlias
 
@@ -49,6 +51,10 @@ class MainApplication : Application(), Configuration.Provider {
             restoreLauncherIconIfUnsupported()
 
             Remote.launch()
+
+            // Новый процесс — загрузки обновления ещё нет; файл, оставшийся от
+            // установки этой версии, можно убрать
+            Global.launch { Updater.dropStaleApk(this@MainApplication) }
         } else {
             sendServiceRecreated()
 

@@ -125,18 +125,33 @@ object Updater {
     ): Result<File> = withContext(Dispatchers.IO) {
         val target = apkFile(context)
 
+        // Отмена удаляет только недокачанное: сверенный с манифестом файл и
+        // файл, который эта загрузка не трогала, возьмёт следующее «Обновить»
+        var verified = false
+        var wrote = false
+
         runCatching {
-            target.delete()
+            if (sameDigest(target, available.platform.sha256)) {
+                Log.i("$TAG: обновление уже скачано, загрузка не нужна")
 
-            val actual = downloadTo(available.platform.url, mixedPort, target, onProgress)
-                ?: throw UpdateException(UpdateException.Kind.Network, "не удалось скачать обновление")
+                onProgress(target.length(), target.length())
+            } else {
+                wrote = true
 
-            if (!actual.equals(available.platform.sha256, ignoreCase = true)) {
-                throw UpdateException(
-                    UpdateException.Kind.Rejected,
-                    "контрольная сумма не совпала: ожидалась ${available.platform.sha256}, получена $actual",
-                )
+                target.delete()
+
+                val actual = downloadTo(available.platform.url, mixedPort, target, onProgress)
+                    ?: throw UpdateException(UpdateException.Kind.Network, "не удалось скачать обновление")
+
+                if (!actual.equals(available.platform.sha256, ignoreCase = true)) {
+                    throw UpdateException(
+                        UpdateException.Kind.Rejected,
+                        "контрольная сумма не совпала: ожидалась ${available.platform.sha256}, получена $actual",
+                    )
+                }
             }
+
+            verified = true
 
             if (!hasSameSignature(context, target)) {
                 throw UpdateException(
@@ -153,7 +168,7 @@ object Updater {
 
             target
         }.onFailure {
-            target.delete()
+            if (it !is CancellationException || (wrote && !verified)) target.delete()
 
             if (it is CancellationException) throw it
 
@@ -163,6 +178,56 @@ object Updater {
 
     fun currentVersionCode(context: Context): Long =
         context.packageManager.getPackageInfo(context.packageName, 0).versionCodeCompat
+
+    // Файл, оставленный отменённой установкой, лежит, пока версия не установлена;
+    // уже установленную или более старую версию держать незачем. Недокачанный файл
+    // не читается как пакет — его заменит следующая загрузка
+    internal fun staleApk(fileVersion: Long?, installed: Long): Boolean =
+        fileVersion != null && fileVersion <= installed
+
+    // Только при старте главного процесса: загрузка и установка, которые пишут
+    // и читают тот же файл, идут в нём же и начаться ещё не успели
+    suspend fun dropStaleApk(context: Context) = withContext(Dispatchers.IO) {
+        val apk = apkFile(context)
+
+        if (!apk.exists()) return@withContext
+
+        try {
+            val version = context.packageManager.getPackageArchiveInfo(apk.absolutePath, 0)?.versionCodeCompat
+
+            if (staleApk(version, currentVersionCode(context))) apk.delete()
+        } catch (e: Exception) {
+            Log.w("$TAG: устаревший файл обновления не убран", e)
+        }
+    }
+
+    internal suspend fun sameDigest(file: File, expected: String): Boolean {
+        if (!file.isFile) return false
+
+        val digest = MessageDigest.getInstance("SHA-256")
+
+        return try {
+            file.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+
+                    val read = input.read(buffer)
+
+                    if (read < 0) break
+
+                    digest.update(buffer, 0, read)
+                }
+            }
+
+            digest.digest().joinToString("") { "%02x".format(it) }.equals(expected, ignoreCase = true)
+        } catch (e: IOException) {
+            Log.w("$TAG: скачанный файл не прочитан", e)
+
+            false
+        }
+    }
 
     private fun matchesManifest(context: Context, apk: File, manifest: UpdateManifest): Boolean {
         val info = context.packageManager.getPackageArchiveInfo(apk.absolutePath, 0) ?: return false
