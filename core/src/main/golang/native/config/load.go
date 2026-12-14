@@ -118,14 +118,16 @@ func LoadedProfile() string {
 }
 
 // UseProfileDelayMode — замер без туннеля считает задержку так же, как туннель
-// на этом профиле: unified-delay берётся из профиля. Флаг в ядре общий, поэтому
-// при загруженном конфиге его не трогаем; следующие загрузка или сброс ставят свой.
+// на этом профиле: unified-delay и url-test-* берутся из профиля. Флаги в ядре
+// общие, поэтому при загруженном конфиге их не трогаем; следующие загрузка или
+// сброс ставят свои.
 func UseProfileDelayMode(rawCfg *config.RawConfig) {
 	parseMutex.Lock()
 	defer unlockParse()
 
 	if !IsLoaded() {
 		adapter.UnifiedDelay.Store(rawCfg.UnifiedDelay)
+		adapter.SetURLTestConfig(rawCfg.URLTestMethod, rawCfg.URLTestURL, rawCfg.URLTestStatus)
 	}
 }
 
