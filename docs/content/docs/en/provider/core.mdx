@@ -60,7 +60,7 @@ the check without VPN — from HEAD to GET:
 
 ```yaml
 url-test-method: GET                          # HEAD by default
-url-test-url: https://check.example.com/ping  # your own check address, http:// or https://
+url-test-url: https://check.example.com/24k   # your own check address, http:// or https://
 url-test-status: 200                          # expected status, like expected-status: 200, 200/204, 200-299
 ```
 
@@ -70,9 +70,23 @@ url-test-status: 200                          # expected status, like expected-s
 - Leave `url` and `expected-status` in groups as they are: clients on stock mihomo do not know these
   keys and check as before — HEAD to the group's address. Clod Clash also keeps delays and marks
   under the group's address.
-- The delay runs until the answer arrives, as with HEAD. With `unified-delay: true`, keep the answer
-  of your address empty or under 64 KB: with a larger body the second request is not made, and the
-  delay includes setting up the connection.
+- The delay runs until the headers of the answer arrive, as with HEAD.
+- **Cut traffic.** Checks of all nodes of a group or provider (by `interval` and
+  `health-check.interval`, after a provider update, on connection failures through a group and on a
+  provider check request) and any check of a node already marked down read the body of the answer to
+  its end (up to 1 MB). If it does not arrive within `timeout`, the probe fails; after repeated
+  probes the node is marked down, and `url-test` and `fallback` groups leave it. This catches nodes
+  whose connection is cut after the first kilobytes. If a check of several nodes gets the body
+  through none of them, it is taken for a lost network of the device: marks appear no sooner than 10
+  minutes later. Other checks of a working node (a manual check of a node or group, on screen-on and
+  network change, control probes, the check without VPN) wait only for the headers.
+- The address decides the body size: to catch a cut at 16–20 KB, serve 24–64 KB. Every such check
+  downloads that much through every node of the group — mind your clients' mobile traffic.
+  If you only need the delay, serve an empty 204. With `unified-delay: true`, a body over 64 KB
+  leaves the connection setup in the delay of checks between the scheduled ones.
+- The check site must handle requests from all clients through all nodes and must not rate-limit
+  them: a wrong status (for example 429 or 502) marks every node down. Your own address behind a
+  CDN is better.
 - A wrong value (not `HEAD`/`GET`, an address that is not `http(s)://`, a broken status, an address
   or status without `url-test-method: GET`) is logged as a warning and skipped — the config still
   applies.
