@@ -53,6 +53,31 @@ version in **More → About**.
   not mix up the order of received data; a long or incomplete name on incoming SOCKS and HTTP does not
   crash the core; fake-ip does not hand out taken addresses after a config reload.
 
+## Delay checks with GET
+
+Three top-level template keys switch every delay check — groups, providers, the app's checks and
+the check without VPN — from HEAD to GET:
+
+```yaml
+url-test-method: GET                          # HEAD by default
+url-test-url: https://check.example.com/ping  # your own check address, http:// or https://
+url-test-status: 200                          # expected status, like expected-status: 200, 200/204, 200-299
+```
+
+- `url-test-url` and `url-test-status` work only together with `url-test-method: GET` and replace
+  the address and the expected status of every group and provider. Without them GET goes to the
+  group's address with its status.
+- Leave `url` and `expected-status` in groups as they are: clients on stock mihomo do not know these
+  keys and check as before — HEAD to the group's address. Clod Clash also keeps delays and marks
+  under the group's address.
+- The delay runs until the answer arrives, as with HEAD. With `unified-delay: true`, keep the answer
+  of your address empty or under 64 KB: with a larger body the second request is not made, and the
+  delay includes setting up the connection.
+- A wrong value (not `HEAD`/`GET`, an address that is not `http(s)://`, a broken status, an address
+  or status without `url-test-method: GET`) is logged as a warning and skipped — the config still
+  applies.
+- Works in app versions newer than 0.1.30-alpha.1.
+
 ## Network stack
 
 The tunnel stack comes from the template: `tun.stack` (with `tun.enable: true`) or `stack` of a
