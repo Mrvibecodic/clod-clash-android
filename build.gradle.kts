@@ -72,8 +72,8 @@ subprojects {
             minSdk = 23
             targetSdk = 35
 
-            versionName = "0.1.30-alpha.1"
-            versionCode = 13001
+            versionName = "0.1.30-alpha.2"
+            versionCode = 13002
 
             ndk {
                 abiFilters += abiList
