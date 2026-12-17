@@ -17,6 +17,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -25,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.kr328.clash.design.R
+import com.github.kr328.clash.design.compose.component.ActionRow
 import com.github.kr328.clash.design.compose.component.SubScreenScaffold
 import com.github.kr328.clash.design.compose.component.SwitchRow
 
@@ -43,6 +48,10 @@ fun AboutScreen(
     onAction: (MainAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var help by rememberSaveable { mutableStateOf(false) }
+
+    if (help) InstallHelpSheet(onDismiss = { help = false })
+
     SubScreenScaffold(
         title = stringResource(R.string.about),
         onBack = { onAction(MainAction.CloseSubScreen) },
@@ -112,6 +121,11 @@ fun AboutScreen(
             color = MaterialTheme.colorScheme.outlineVariant,
         )
 
+        ActionRow(
+            title = stringResource(R.string.clod_install_help_open),
+            icon = painterResource(R.drawable.ic_outline_info),
+            onClick = { help = true },
+        )
         SwitchRow(
             title = stringResource(R.string.clod_update_auto),
             subtitle = stringResource(R.string.clod_update_auto_subtitle),

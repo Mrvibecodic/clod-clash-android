@@ -406,6 +406,16 @@
     <string name="clod_update_reason_rejected">Обновление не прошло проверку</string>
     <string name="clod_update_reason_no_build">Для этого устройства нет сборки</string>
     <string name="clod_update_permission">Разрешите приложению установку, чтобы оно могло обновить себя. Система откроет свой экран — включите там переключатель.</string>
+    <string name="clod_install_help_open">Google не даёт обновить?</string>
+    <string name="clod_install_help_title">Как установить обновление</string>
+    <string name="clod_install_help_text">Google Play Защита ещё не знает новую версию и просит её проверить. Проверка может не пройти, поэтому ставьте без неё: подпись скачанного файла приложение сверяет само.</string>
+    <string name="clod_install_help_step_more">1. В окне Google нажмите «Подробнее», а не «Проверить»</string>
+    <string name="clod_install_help_step_install">2. Нажмите «Установить без проверки»</string>
+    <string name="clod_install_help_prompt">Google Play Защита</string>
+    <string name="clod_install_help_more">Подробнее</string>
+    <string name="clod_install_help_install">Установить без проверки</string>
+    <string name="clod_install_help_blocked">Если в окне написано, что приложение заблокировано: «Подробнее» → «Всё равно установить». На вашем телефоне кнопки могут называться немного иначе.</string>
+    <string name="clod_install_help_keep">Отключать Play Защиту не нужно.</string>
     <string name="clod_update_confirm_channel">Обновление</string>
     <string name="clod_update_confirm_title">Обновление готово к установке</string>
     <string name="clod_update_confirm_text">Нажмите, чтобы подтвердить установку</string>

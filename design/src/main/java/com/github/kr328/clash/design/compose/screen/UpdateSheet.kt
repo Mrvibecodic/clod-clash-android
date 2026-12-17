@@ -14,6 +14,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,6 +41,8 @@ fun UpdateDialog(
     state: UpdateState,
     onAction: (MainAction) -> Unit,
 ) {
+    var help by rememberSaveable { mutableStateOf(false) }
+
     AlertDialog(
         onDismissRequest = { if (!state.downloading) onAction(MainAction.UpdateLater) },
         title = {
@@ -47,30 +53,39 @@ fun UpdateDialog(
             )
         },
         text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 360.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                if (state.sizeBytes > 0) {
-                    Text(
-                        text = state.sizeBytes.toBytesString(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(10.dp))
+            Column {
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    if (state.sizeBytes > 0) {
+                        Text(
+                            text = state.sizeBytes.toBytesString(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
+
+                    if (state.downloading) {
+                        Text(
+                            text = stringResource(R.string.clod_update_downloading),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        ProgressBar(state.progress.takeIf { it >= 0f }, Modifier.fillMaxWidth())
+                    } else if (state.notes.isNotBlank()) {
+                        ReleaseNotes(state.notes)
+                    }
                 }
 
-                if (state.downloading) {
-                    Text(
-                        text = stringResource(R.string.clod_update_downloading),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    ProgressBar(state.progress.takeIf { it >= 0f }, Modifier.fillMaxWidth())
-                } else if (state.notes.isNotBlank()) {
-                    ReleaseNotes(state.notes)
+                // Под списком, а не в нём: длинный список её не прячет
+                if (!state.downloading) {
+                    Spacer(Modifier.height(12.dp))
+                    InstallHelpCard(onClick = { help = true })
                 }
             }
         },
@@ -98,4 +113,6 @@ fun UpdateDialog(
             }
         },
     )
+
+    if (help) InstallHelpSheet(onDismiss = { help = false })
 }

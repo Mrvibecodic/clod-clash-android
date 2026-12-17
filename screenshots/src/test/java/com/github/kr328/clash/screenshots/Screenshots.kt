@@ -33,6 +33,7 @@ import com.github.kr328.clash.design.compose.screen.AddProfileState
 import com.github.kr328.clash.design.compose.screen.AddProfileStep
 import com.github.kr328.clash.design.compose.screen.AppSettingsScreen
 import com.github.kr328.clash.design.compose.screen.AppSettingsState
+import com.github.kr328.clash.design.compose.screen.InstallHelpSheet
 import com.github.kr328.clash.design.compose.screen.MainScreen
 import com.github.kr328.clash.design.compose.screen.MainScreenState
 import com.github.kr328.clash.design.compose.screen.MainTab
@@ -505,6 +506,13 @@ class Screenshots {
             state = state().copy(update = UpdateState(version = UPDATE_VERSION, sizeBytes = UPDATE_SIZE, notes = NOTES)),
             onAction = {},
         )
+    }
+
+    @Test
+    @Config(qualifiers = "+h1100dp")
+    fun installHelp() = shootScreen("install-help") {
+        MainScreen(state = state(), onAction = {})
+        InstallHelpSheet(onDismiss = {})
     }
 
     @Test

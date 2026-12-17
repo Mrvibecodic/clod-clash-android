@@ -436,6 +436,16 @@
     <string name="clod_update_reason_rejected">The update did not pass verification</string>
     <string name="clod_update_reason_no_build">There is no build for this device</string>
     <string name="clod_update_permission">Allow installation so the app can update itself. The system will open its own screen — turn the switch on there.</string>
+    <string name="clod_install_help_open">Google blocks the update?</string>
+    <string name="clod_install_help_title">How to install the update</string>
+    <string name="clod_install_help_text">Google Play Protect does not know the new version yet and asks to scan it. The scan may not go through, so install without it: the app itself checks the signature of the downloaded file.</string>
+    <string name="clod_install_help_step_more">1. In the Google window tap “More details”, not “Scan app”</string>
+    <string name="clod_install_help_step_install">2. Tap “Install without scanning”</string>
+    <string name="clod_install_help_prompt">Google Play Protect</string>
+    <string name="clod_install_help_more">More details</string>
+    <string name="clod_install_help_install">Install without scanning</string>
+    <string name="clod_install_help_blocked">If the window says the app is blocked: “More details” → “Install anyway”. The buttons may be named a little differently on your phone.</string>
+    <string name="clod_install_help_keep">There is no need to turn Play Protect off.</string>
     <string name="clod_update_confirm_channel">Update</string>
     <string name="clod_update_confirm_title">Update ready to install</string>
     <string name="clod_update_confirm_text">Tap to confirm the installation</string>
