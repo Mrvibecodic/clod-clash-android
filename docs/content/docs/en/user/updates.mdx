@@ -82,6 +82,22 @@ If you tap **Cancel** in the system install dialog, the app returns to the updat
 downloaded file is kept: the next **Update** starts the install at once, without downloading
 again. If the install dialog got lost, an “Update ready to install” notification arrives — tap it.
 
+## Google won't let you install the update
+
+Google Play Protect may not know the new version yet and asks to scan it. The scan may not go
+through, so install without it: the app itself checks the signature of the downloaded file.
+
+1. In the Google window tap **More details**, not “Scan app”.
+2. Tap **Install without scanning**.
+
+If the window says the app is blocked: **More details → Install anyway**. The buttons may be named a
+little differently on your phone. There is no need to turn Play Protect off.
+
+<Shot src="ru/install-help.png" alt="The hint in the app: which buttons to tap in the Google window" />
+
+The same hint is in the app: the **Google blocks the update?** line in the update
+dialog and in **More → About** (in versions newer than 0.1.30-alpha.2).
+
 ## Subscription updates
 
 That is a different thing: the subscription (server list, traffic, expiry) updates separately from
