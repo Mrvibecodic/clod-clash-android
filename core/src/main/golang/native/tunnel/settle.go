@@ -36,6 +36,9 @@ var (
 	// beatMu — разрыв пульса проверяют по одному: сон, найденный и пульсом,
 	// и пробой, не отмечается дважды
 	beatMu sync.Mutex
+
+	// loggedWake — сон, о котором последним записана строка (под beatMu)
+	loggedWake int64
 )
 
 func NoteNetworkChange() {
@@ -80,9 +83,13 @@ func beat() {
 	defer beatMu.Unlock()
 
 	now := time.Now().UnixNano()
+	last := C.ProbeLastBeat()
+	logged := false
 
-	if last := C.ProbeLastBeat(); last != 0 {
+	if last != 0 {
 		if gap := time.Duration(now - last); gap > C.ProbeFreezeGap {
+			logged = true
+
 			if time.Duration(now-networkReadyAt.Load()) > C.ProbeFreezeGap {
 				NoteNetworkChange()
 
@@ -94,6 +101,23 @@ func beat() {
 	}
 
 	C.ProbeBeat(now)
+
+	// Сон, найденный раньше пульса, разрыва здесь не оставляет: отметку пульса
+	// обновили ядро на соединении (оно же начало удержание) или подтверждённая
+	// сеть
+	if wake := C.ProbeWake(); wake != loggedWake {
+		loggedWake = wake
+
+		pause := time.Duration(last - wake).Round(time.Second)
+
+		switch {
+		case logged:
+		case last == networkReadyAt.Load():
+			log.Infoln("Resumed after %s pause: network already confirmed", pause)
+		default:
+			log.Infoln("Resumed after %s pause, noticed on a connection: probes held for %s", pause, C.ProbeWakeHold)
+		}
+	}
 }
 
 // AwaitNetworkSettled — то же ожидание для запроса не из ядра (плановое
