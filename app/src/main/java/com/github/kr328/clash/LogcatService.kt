@@ -43,10 +43,12 @@ class LogcatService : Service(), CoroutineScope by CoroutineScope(Dispatchers.De
     private val queue = LogcatQueue(CACHE_CAPACITY)
 
     private val observer = object : ILogObserver {
-        override fun newItem(log: LogMessage) {
+        override fun newItems(logs: List<LogMessage>) {
             runCatching {
-                if (queue.offer(log)) {
-                    Log.w("Logcat buffer overflow, messages dropped")
+                for (log in logs) {
+                    if (queue.offer(log)) {
+                        Log.w("Logcat buffer overflow, messages dropped")
+                    }
                 }
             }.onFailure {
                 Log.w("Receive log item: $it", it)
@@ -273,7 +275,7 @@ class LogcatService : Service(), CoroutineScope by CoroutineScope(Dispatchers.De
 
     companion object {
         private const val CHANNEL_ID = "clash_logcat_channel"
-        private const val CACHE_CAPACITY = 128
+        private const val CACHE_CAPACITY = 256
         private const val RECORDING_GAP = "recording could not keep up"
 
         // Перезапуск упавшей службы система откладывает всё дольше (до ~4 мин)

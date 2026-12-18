@@ -1,6 +1,9 @@
 package com.github.kr328.clash.core.util
 
 import com.github.kr328.clash.core.model.LogMessage
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -101,5 +104,39 @@ class LogcatQueueTest {
         assertEquals(0, queue.takeDropped())
         assertNull(LogcatQueue.gapNotice(0, "reason", Date(1)))
         assertEquals("[APP] 2 log lines dropped, reason", LogcatQueue.gapNotice(2, "reason", Date(1))!!.message)
+    }
+
+    @Test
+    fun `batch takes what has piled up, no more than max, and leaves the rest queued`() = runBlocking {
+        val queue = LogcatQueue(8)
+
+        repeat(5) { queue.offer(line("$it")) }
+
+        assertEquals(listOf("0", "1", "2"), queue.lines.receiveBatch(3, Int.MAX_VALUE) { 1 }.map { it.log.message })
+        assertEquals(listOf("3", "4"), queue.lines.receiveBatch(3, Int.MAX_VALUE) { 1 }.map { it.log.message })
+    }
+
+    @Test
+    fun `batch waits for the first line`() = runBlocking {
+        val queue = LogcatQueue(8)
+
+        val batch = async { queue.lines.receiveBatch(3, Int.MAX_VALUE) { 1 } }
+
+        yield()
+        assertFalse(batch.isCompleted)
+
+        queue.offer(line("late"))
+
+        assertEquals(listOf("late"), batch.await().map { it.log.message })
+    }
+
+    @Test
+    fun `batch stops once its weight is reached, taking at most one line over`() = runBlocking {
+        val queue = LogcatQueue(8)
+
+        listOf("aaaa", "bbbb", "cc", "d").forEach { queue.offer(line(it)) }
+
+        assertEquals(listOf("aaaa", "bbbb"), queue.lines.receiveBatch(8, 5) { it.log.message.length }.map { it.log.message })
+        assertEquals(listOf("cc", "d"), queue.lines.receiveBatch(8, 5) { it.log.message.length }.map { it.log.message })
     }
 }

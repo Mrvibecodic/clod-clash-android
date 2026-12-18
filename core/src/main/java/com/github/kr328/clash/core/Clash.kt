@@ -374,7 +374,7 @@ object Clash {
     }
 
     fun subscribeLogcat(): ReceiveChannel<LogcatQueue.Line> {
-        val queue = LogcatQueue(32)
+        val queue = LogcatQueue(256)
 
         Bridge.nativeSubscribeLogcat(object : LogcatInterface {
             // Исключение отсюда — единственный выход горутины подписки в

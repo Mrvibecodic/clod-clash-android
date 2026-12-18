@@ -53,3 +53,20 @@ class LogcatQueue(capacity: Int) {
             if (dropped > 0) LogMessage(LogMessage.Level.Warning, "[APP] $dropped log lines dropped, $reason", time) else null
     }
 }
+
+// Пачка кончается и по весу (длине строк), с перебором не больше одного элемента:
+// одна пачка — одна транзакция binder, а у неё общий на процесс предел ~1 МБ
+suspend fun <T : Any> ReceiveChannel<T>.receiveBatch(max: Int, budget: Int, weight: (T) -> Int): List<T> {
+    val first = receive()
+    val batch = mutableListOf(first)
+    var used = weight(first)
+
+    while (batch.size < max && used < budget) {
+        val next = tryReceive().getOrNull() ?: break
+
+        batch += next
+        used += weight(next)
+    }
+
+    return batch
+}

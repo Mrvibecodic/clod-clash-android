@@ -5,6 +5,7 @@ import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.core.Clash
 import com.github.kr328.clash.core.model.*
 import com.github.kr328.clash.core.util.LogcatQueue
+import com.github.kr328.clash.core.util.receiveBatch
 import com.github.kr328.clash.service.clash.module.ConfigurationModule
 import com.github.kr328.clash.service.data.ImportedDao
 import com.github.kr328.clash.service.data.ModeChoice
@@ -28,6 +29,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.ReceiveChannel
 import java.util.UUID
+
+// Строк за один вызов в процесс записи журнала: вызов на каждую строку не
+// успевал за всплесками журнала ядра (пробуждение, смена сети), и очередь теряла строки
+private const val LOG_BATCH = 64
+private const val LOG_BATCH_CHARS = 64 * 1024
 
 class ClashManager(private val context: Context) : IClashManager,
     CoroutineScope by CoroutineScope(Dispatchers.IO) {
@@ -244,7 +250,7 @@ class ClashManager(private val context: Context) : IClashManager,
                 markReceiver = launch {
                     try {
                         while (isActive) {
-                            observer.newItem(ServiceLog.events.receive())
+                            observer.newItems(ServiceLog.events.receiveBatch(LOG_BATCH, LOG_BATCH_CHARS) { it.message.length })
                         }
                     } catch (e: CancellationException) {
                     } catch (e: Exception) {
@@ -256,11 +262,11 @@ class ClashManager(private val context: Context) : IClashManager,
                     launch {
                         try {
                             while (isActive) {
-                                val line = c.receive()
+                                val batch = c.receiveBatch(LOG_BATCH, LOG_BATCH_CHARS) { it.log.message.length }.flatMap { line ->
+                                    listOfNotNull(line.gapNotice("core log came faster than it could be passed on"), line.log)
+                                }
 
-                                line.gapNotice("core log came faster than it could be passed on")?.let(observer::newItem)
-
-                                observer.newItem(line.log)
+                                observer.newItems(batch)
                             }
                         } catch (e: CancellationException) {
                         } catch (e: Exception) {
