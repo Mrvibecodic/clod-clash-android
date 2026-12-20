@@ -103,8 +103,7 @@ func beat() {
 	C.ProbeBeat(now)
 
 	// Сон, найденный раньше пульса, разрыва здесь не оставляет: отметку пульса
-	// обновили ядро на соединении (оно же начало удержание) или подтверждённая
-	// сеть
+	// обновили ядро (оно же начало удержание) или подтверждённая сеть
 	if wake := C.ProbeWake(); wake != loggedWake {
 		loggedWake = wake
 
@@ -113,9 +112,9 @@ func beat() {
 		switch {
 		case logged:
 		case last == networkReadyAt.Load():
-			log.Infoln("Resumed after %s pause: network already confirmed", pause)
+			log.Infoln("Resumed after %s pause: network confirmed, probes held at most %s after it", pause, networkReadyGrace)
 		default:
-			log.Infoln("Resumed after %s pause, noticed on a connection: probes held for %s", pause, C.ProbeWakeHold)
+			log.Infoln("Resumed after %s pause, noticed by the core: probes held for %s", pause, C.ProbeWakeHold)
 		}
 	}
 }
