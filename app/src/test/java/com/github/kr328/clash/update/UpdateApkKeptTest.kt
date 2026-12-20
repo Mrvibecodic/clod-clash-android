@@ -44,15 +44,48 @@ class UpdateApkKeptTest {
         assertFalse(ApkInstaller.keepsApk(UpdateTask.InstallOutcome.Refused(null)))
     }
 
+    private fun stale(
+        versionCode: Long?,
+        versionName: String = "0.1.30-alpha.1",
+        prereleases: Boolean = true,
+        latest: Long? = null,
+        declined: Long? = null,
+    ) = Updater.staleApk(versionCode, versionName, installed = 12999, prereleases, latest, declined)
+
     @Test
     fun fileOfInstalledOrOlderVersionIsStale() {
-        assertTrue(Updater.staleApk(fileVersion = 12999, installed = 12999))
-        assertTrue(Updater.staleApk(fileVersion = 12903, installed = 12999))
+        assertTrue(stale(versionCode = 12999))
+        assertTrue(stale(versionCode = 12903))
     }
 
     @Test
-    fun newerOrUnreadableFileStays() {
-        assertFalse(Updater.staleApk(fileVersion = 13001, installed = 12999))
-        assertFalse(Updater.staleApk(fileVersion = null, installed = 12999))
+    fun newerFileStays() {
+        assertFalse(stale(versionCode = 13001))
+    }
+
+    @Test
+    fun unfinishedDownloadIsStale() {
+        assertTrue(stale(versionCode = null))
+    }
+
+    @Test
+    fun skippedVersionIsStale() {
+        assertTrue(stale(versionCode = 13001, declined = 13001))
+    }
+
+    @Test
+    fun fileOfLatestVersionStays() {
+        assertFalse(stale(versionCode = 13001, latest = 13001))
+    }
+
+    @Test
+    fun fileOfVersionOlderThanLatestIsStale() {
+        assertTrue(stale(versionCode = 13001, latest = 13002))
+    }
+
+    @Test
+    fun prereleaseIsStaleOnRegularChannel() {
+        assertTrue(stale(versionCode = 13001, prereleases = false))
+        assertFalse(stale(versionCode = 13099, versionName = "0.1.30", prereleases = false))
     }
 }

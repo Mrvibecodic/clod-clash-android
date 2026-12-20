@@ -2,12 +2,13 @@ package com.github.kr328.clash.update
 
 import android.content.Context
 import com.github.kr328.clash.common.Global
+import com.github.kr328.clash.common.compat.versionCodeCompat
 import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.service.util.UpdateFailures
 import com.github.kr328.clash.service.util.activeLocalProxyPort
+import com.github.kr328.clash.store.AppStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,7 +16,8 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 object UpdateTask {
     sealed interface State {
@@ -63,7 +65,9 @@ object UpdateTask {
 
     private var job: Job? = null
 
-    private var downloading: Job? = null
+    // Загрузка, установка и уборка файла — по очереди; уборку зовут только из
+    // главного процесса, где идёт загрузка
+    private val queue = Mutex()
 
     val available: Updater.Available?
         get() = when (val value = current.value) {
@@ -106,56 +110,79 @@ object UpdateTask {
 
         current.value = State.Downloading(available, -1f)
 
-        val previous = downloading
-
         job = Global.launch {
-            withContext(NonCancellable) { previous?.join() }
-
-            ensureActive()
-
-            val result = Updater.download(app, available, app.activeLocalProxyPort()) { received, total ->
-                if (total > 0 && isActive) {
-                    current.update {
-                        if (it is State.Downloading) State.Downloading(available, received.toFloat() / total) else it
-                    }
-                }
-            }
-
-            result.fold(
-                onSuccess = { apk ->
-                    val before = current.getAndUpdate {
-                        if (it is State.Downloading) State.Ready(available) else it
-                    }
-
-                    if (before !is State.Downloading) return@launch
-
-                    try {
-                        ApkInstaller.install(app, apk)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.w("Install update: $e", e)
-
-                        current.value = if (UpdateFailures.noSpace(e)) {
-                            State.Failed(Updater.UpdateException.Kind.Storage, null)
-                        } else {
-                            State.Failed(null, e.message ?: e.toString())
+            queue.withLock {
+                val result = Updater.download(app, available, app.activeLocalProxyPort()) { received, total ->
+                    if (total > 0 && isActive) {
+                        current.update {
+                            if (it is State.Downloading) State.Downloading(available, received.toFloat() / total) else it
                         }
                     }
-                },
-                onFailure = {
-                    Log.w("Download update: $it", it)
+                }
 
-                    val kind = (it as? Updater.UpdateException)?.kind
+                result.fold(
+                    onSuccess = { apk ->
+                        val before = current.getAndUpdate {
+                            if (it is State.Downloading) State.Ready(available) else it
+                        }
 
-                    current.update { state ->
-                        if (state is State.Downloading) State.Failed(kind, if (kind == null) it.message ?: it.toString() else null) else state
-                    }
-                },
-            )
+                        if (before !is State.Downloading) return@launch
+
+                        try {
+                            ApkInstaller.install(app, apk)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Log.w("Install update: $e", e)
+
+                            current.value = if (UpdateFailures.noSpace(e)) {
+                                State.Failed(Updater.UpdateException.Kind.Storage, null)
+                            } else {
+                                State.Failed(null, e.message ?: e.toString())
+                            }
+                        }
+                    },
+                    onFailure = {
+                        Log.w("Download update: $it", it)
+
+                        val kind = (it as? Updater.UpdateException)?.kind
+
+                        current.update { state ->
+                            if (state is State.Downloading) State.Failed(kind, if (kind == null) it.message ?: it.toString() else null) else state
+                        }
+                    },
+                )
+            }
         }
+    }
 
-        downloading = job
+    fun dropStaleApk(context: Context, latest: Long? = null, declined: Long? = null) {
+        val app = context.applicationContext
+
+        Global.launch {
+            queue.withLock {
+                val file = Updater.apkFile(app)
+
+                if (!file.exists()) return@launch
+
+                try {
+                    val info = app.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+
+                    val stale = Updater.staleApk(
+                        versionCode = info?.versionCodeCompat,
+                        versionName = info?.versionName,
+                        installed = Updater.currentVersionCode(app),
+                        prereleases = AppStore(app).prereleaseChannel,
+                        latest = latest,
+                        declined = declined,
+                    )
+
+                    if (stale) file.delete()
+                } catch (e: Exception) {
+                    Log.w("UpdateTask: устаревший файл обновления не убран", e)
+                }
+            }
+        }
     }
 
     fun cancel() {

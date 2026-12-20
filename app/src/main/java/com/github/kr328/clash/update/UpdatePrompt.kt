@@ -32,6 +32,8 @@ object UpdatePrompt {
 
         val result = Updater.check(context, store.prereleaseChannel, mixedPort).onFailure { Log.w("UpdatePrompt: проверка не удалась", it) }
 
+        UpdateTask.dropStaleApk(context, latest = result.getOrNull()?.manifest?.versionCode)
+
         val kind = (result.exceptionOrNull() as? Updater.UpdateException)?.kind
 
         val unsupportedAbi = kind == Updater.UpdateException.Kind.NoBuild
@@ -54,5 +56,7 @@ object UpdatePrompt {
 
     fun skip(context: Context, versionCode: Long) {
         AppStore(context).skippedVersionCode = versionCode
+
+        UpdateTask.dropStaleApk(context, declined = versionCode)
     }
 }

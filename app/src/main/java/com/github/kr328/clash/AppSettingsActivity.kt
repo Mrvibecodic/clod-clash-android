@@ -30,6 +30,7 @@ import com.github.kr328.clash.design.util.ValidatorHttpUrl
 import com.github.kr328.clash.service.store.ServiceSettings
 import com.github.kr328.clash.store.AppStore
 import com.github.kr328.clash.update.UpdateNotice
+import com.github.kr328.clash.update.UpdateTask
 import com.github.kr328.clash.util.ApplicationObserver
 import com.github.kr328.clash.util.ProfileImports
 import com.github.kr328.clash.util.applyHideFromRecents
@@ -382,6 +383,8 @@ class AppSettingsActivity : BaseActivity<AppSettingsDesign>(), Behavior {
         }
 
         UpdateNotice.withdrawIf(this) { it.prerelease }
+
+        UpdateTask.dropStaleApk(this)
     }
 
     private fun onHideIconChange(hide: Boolean) {

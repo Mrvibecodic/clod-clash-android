@@ -179,27 +179,19 @@ object Updater {
     fun currentVersionCode(context: Context): Long =
         context.packageManager.getPackageInfo(context.packageName, 0).versionCodeCompat
 
-    // Файл, оставленный отменённой установкой, лежит, пока версия не установлена;
-    // уже установленную или более старую версию держать незачем. Недокачанный файл
-    // не читается как пакет — его заменит следующая загрузка
-    internal fun staleApk(fileVersion: Long?, installed: Long): Boolean =
-        fileVersion != null && fileVersion <= installed
+    fun isPrerelease(version: String): Boolean = '-' in version
 
-    // Только при старте главного процесса: загрузка и установка, которые пишут
-    // и читают тот же файл, идут в нём же и начаться ещё не успели
-    suspend fun dropStaleApk(context: Context) = withContext(Dispatchers.IO) {
-        val apk = apkFile(context)
-
-        if (!apk.exists()) return@withContext
-
-        try {
-            val version = context.packageManager.getPackageArchiveInfo(apk.absolutePath, 0)?.versionCodeCompat
-
-            if (staleApk(version, currentVersionCode(context))) apk.delete()
-        } catch (e: Exception) {
-            Log.w("$TAG: устаревший файл обновления не убран", e)
-        }
-    }
+    internal fun staleApk(
+        versionCode: Long?,
+        versionName: String?,
+        installed: Long,
+        prereleases: Boolean,
+        latest: Long?,
+        declined: Long?,
+    ): Boolean =
+        versionCode == null || versionCode <= installed || versionCode == declined ||
+            latest != null && versionCode != latest ||
+            !prereleases && isPrerelease(versionName.orEmpty())
 
     internal suspend fun sameDigest(file: File, expected: String): Boolean {
         if (!file.isFile) return false

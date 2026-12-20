@@ -112,7 +112,7 @@ object UpdateNotice {
         if (!canPost(manager)) return false
 
         val version = available.manifest.version
-        val prerelease = '-' in version
+        val prerelease = Updater.isPrerelease(version)
         val title = if (prerelease) {
             DesignR.string.clod_update_notify_prerelease
         } else {

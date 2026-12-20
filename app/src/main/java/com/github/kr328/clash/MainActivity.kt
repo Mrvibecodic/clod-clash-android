@@ -790,7 +790,11 @@ class MainActivity : BaseActivity<MainDesign>() {
                                 AppStore(this@MainActivity).prereleaseChannel = request.enabled
                             }
 
-                            if (!request.enabled) UpdateNotice.withdrawIf(this@MainActivity) { it.prerelease }
+                            if (!request.enabled) {
+                                UpdateNotice.withdrawIf(this@MainActivity) { it.prerelease }
+
+                                UpdateTask.dropStaleApk(this@MainActivity)
+                            }
                         }
 
                         MainDesign.Request.LoadRoutingData ->
