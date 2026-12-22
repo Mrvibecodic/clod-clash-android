@@ -1577,4 +1577,4 @@ private fun MoreTab(state: MainScreenState, onAction: (MainAction) -> Unit) {
 
 @Composable
 private fun rememberProviderLogo(path: String?, version: Long): ImageBitmap? =
-    rememberImage(path, version) { GroupIcons.loadLocal(File(it)) }
+    rememberImage(path, version, cached = GroupIcons::cachedLocal) { GroupIcons.loadLocal(File(it)) }

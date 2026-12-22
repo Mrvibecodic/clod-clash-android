@@ -52,6 +52,8 @@ object GroupIcons {
     @Volatile
     private var agent: String? = null
 
+    fun cached(url: String): ImageBitmap? = memory[url]
+
     fun load(context: Context, url: String): ImageBitmap? {
         memory[url]?.let { return it }
 
@@ -127,6 +129,9 @@ object GroupIcons {
 
         return File(File(context.cacheDir, DIRECTORY).apply { mkdirs() }, digest)
     }
+
+    // Как файл выглядел при последней загрузке; сменился ли он с тех пор, скажет loadLocal
+    fun cachedLocal(path: String): ImageBitmap? = localKeys[path]?.let { memory[it] }
 
     fun loadLocal(file: File): ImageBitmap? {
         val path = file.absolutePath
