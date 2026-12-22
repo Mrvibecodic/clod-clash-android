@@ -40,6 +40,9 @@ class TileService : TileService() {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private var refreshing: Job? = null
 
+    // Счёт рассылок о состоянии: ответ службы, начатый до рассылки, старее её
+    private var heard = 0
+
     override fun onClick() {
         val tile = qsTile ?: return
 
@@ -92,7 +95,7 @@ class TileService : TileService() {
 
         updateTile()
 
-        refreshProfile(updateRunning = true)
+        refresh()
     }
 
     override fun onStopListening() {
@@ -109,8 +112,10 @@ class TileService : TileService() {
         super.onDestroy()
     }
 
-    private fun refreshProfile(updateRunning: Boolean) {
+    private fun refresh() {
         refreshing?.cancel()
+
+        val since = heard
 
         refreshing = scope.launch {
             val (status, season) = withContext(Dispatchers.IO) {
@@ -122,17 +127,16 @@ class TileService : TileService() {
                     null
                 }
 
-                StatusClient(this@TileService).status() to season
+                StatusClient(this@TileService).statusIfAlive() to season
             }
 
             season?.let { newYear = it }
 
-            if (updateRunning) {
-                clashRunning = status.running
-                clashStarting = status.starting
+            if (since == heard) {
+                clashRunning = status?.running == true
+                clashStarting = status?.starting == true
+                currentProfile = status?.name?.takeIf { status.running } ?: ""
             }
-
-            currentProfile = status.name?.takeIf { status.running } ?: ""
 
             updateTile()
         }
@@ -161,26 +165,33 @@ class TileService : TileService() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
                 Intents.ACTION_CLASH_STARTING -> {
+                    heard++
+
                     clashStarting = true
                 }
                 Intents.ACTION_CLASH_STARTED -> {
+                    heard++
+
                     clashRunning = true
                     clashStarting = false
 
                     // Имя подписки — у службы: «подписка загружена» приходит
                     // раньше «запущено», и её имя тогда ещё не отдавалось
-                    refreshProfile(updateRunning = false)
+                    refresh()
                 }
                 Intents.ACTION_CLASH_STOPPED, Intents.ACTION_SERVICE_RECREATED -> {
+                    heard++
+
                     clashRunning = false
                     clashStarting = false
 
                     currentProfile = ""
 
-                    refreshing?.cancel()
+                    // Процесс службы новый: в нём уже могут запускать VPN
+                    if (intent.action == Intents.ACTION_SERVICE_RECREATED) refresh()
                 }
                 Intents.ACTION_PROFILE_LOADED -> {
-                    refreshProfile(updateRunning = false)
+                    refresh()
                 }
             }
 

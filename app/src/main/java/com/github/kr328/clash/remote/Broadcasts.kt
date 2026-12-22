@@ -1,13 +1,11 @@
 package com.github.kr328.clash.remote
 
-import android.app.ActivityManager
 import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.SystemClock
-import androidx.core.content.getSystemService
 import com.github.kr328.clash.common.compat.registerReceiverCompat
 import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.constants.Permissions
@@ -269,24 +267,15 @@ class Broadcasts(private val context: Application) {
         }
     }
 
-    // Туннель живёт только в процессе :background. Нет процесса — ответ известен
-    // без вопроса, а вопрос поднял бы этот процесс, и главный поток, откуда сюда
-    // приходят при каждом появлении приложения, ждал бы его запуска.
+    // Сюда приходят с главного потока при каждом появлении приложения: ждать
+    // запуска процесса службы он не должен
     private fun refreshRunning() {
         epoch++
 
-        set(if (backgroundAlive()) StatusClient(context).status() else null)
-    }
-
-    private fun backgroundAlive(): Boolean {
-        val processes = context.getSystemService<ActivityManager>()?.runningAppProcesses ?: return true
-        val name = context.packageName + BACKGROUND_PROCESS
-
-        return processes.any { it.processName == name }
+        set(StatusClient(context).statusIfAlive())
     }
 
     private companion object {
-        const val BACKGROUND_PROCESS = ":background"
         const val HOLD_MS = 30_000L
     }
 }
