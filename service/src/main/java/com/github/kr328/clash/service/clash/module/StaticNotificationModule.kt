@@ -47,13 +47,13 @@ class StaticNotificationModule(service: Service) : Module<Unit>(service) {
         val guard = ticker(STATUS_GUARD_MS)
         val restored = StatusGuard(service)
 
-        // Заново запущенный модуль застаёт уже поднявшуюся сессию
-        var ready = StatusProvider.serviceReady
         var shown: Notification? = null
         var newYear = service.newYearIconNow()
 
         fun post() {
             val profileName = StatusProvider.currentProfile ?: service.getString(R.string.launch_name)
+            // Не по событию: канал хранит последнее, и «подписка загружена» вытесняет «запущено»
+            val ready = StatusProvider.serviceReady
 
             val notification = builder
                 .setSmallIcon(notificationIcon(newYear))
@@ -84,15 +84,12 @@ class StaticNotificationModule(service: Service) : Module<Unit>(service) {
         }
 
         try {
-            if (ready) post()
+            // Заново запущенный модуль застаёт уже поднявшуюся сессию
+            if (StatusProvider.serviceReady) post()
 
             while (true) {
                 select<Unit> {
                     events.onReceive {
-                        if (it.action == Intents.ACTION_CLASH_STARTED) {
-                            ready = true
-                        }
-
                         post()
                     }
                     decorChanged.onReceive {
