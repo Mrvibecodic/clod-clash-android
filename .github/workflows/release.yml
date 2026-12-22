@@ -261,6 +261,18 @@ jobs:
           name: release-unsigned
           path: unsigned
 
+      # Те же данные, но сжаты плотнее (Zopfli): APK меньше на пару мегабайт,
+      # распаковка прежняя. Долго — поэтому все APK разом
+      - name: Сжать и выровнять APK
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+          [[ -x "$BT/zipalign" ]] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;$BUILD_TOOLS" >/dev/null
+          mkdir -p aligned
+          (cd unsigned && ls -- *-unsigned.apk) |
+            xargs -P 4 -I{} "$BT/zipalign" -f -z -P 16 4 unsigned/{} aligned/{}
+          ls -l unsigned aligned
+
       - name: Подписать APK
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -274,22 +286,20 @@ jobs:
             exit 1
           fi
           BT="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
-          [[ -x "$BT/apksigner" ]] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;$BUILD_TOOLS" >/dev/null
           "$BT/apksigner" --version
           KS="$RUNNER_TEMP/release.keystore"
-          trap 'rm -f "$KS" "$RUNNER_TEMP/aligned.apk"' EXIT
+          trap 'rm -f "$KS"' EXIT
           echo "$KEYSTORE_BASE64" | base64 -d > "$KS"
           mkdir -p signed
           count=0
-          for apk in unsigned/*-unsigned.apk; do
+          for apk in aligned/*-unsigned.apk; do
             name=$(basename "$apk" -unsigned.apk).apk
-            "$BT/zipalign" -f -P 16 4 "$apk" "$RUNNER_TEMP/aligned.apk"
             "$BT/apksigner" sign \
               --ks "$KS" --ks-key-alias "$KEY_ALIAS" \
               --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
               --v1-signing-enabled true --v2-signing-enabled true \
               --v3-signing-enabled false --v4-signing-enabled false \
-              --out "signed/$name" "$RUNNER_TEMP/aligned.apk"
+              --out "signed/$name" "$apk"
             count=$((count + 1))
           done
           [[ $count -gt 0 ]] || { echo "::error::Нет APK для подписи"; exit 1; }
