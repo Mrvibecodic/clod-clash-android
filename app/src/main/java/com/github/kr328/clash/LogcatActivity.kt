@@ -189,7 +189,7 @@ class LogcatActivity : BaseActivity<LogcatDesign>() {
     }
 
     private fun writeLogTo(messages: List<LogMessage>, file: LogFile, uri: Uri, design: LogcatDesign) {
-        LogcatFilter(OutputStreamWriter(contentResolver.openOutputStream(uri)), this).use {
+        LogcatFilter(OutputStreamWriter(contentResolver.openOutputStream(uri, "wt")), this).use {
             try {
                 design.setExport(LogcatExport(0, messages.size))
 
