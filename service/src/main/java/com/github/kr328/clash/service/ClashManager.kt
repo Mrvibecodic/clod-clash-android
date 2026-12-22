@@ -237,6 +237,10 @@ class ClashManager(private val context: Context) : IClashManager,
         return Clash.updateProvider(type, name).await()
     }
 
+    override fun queryCoreVersion(): String {
+        return Clash.coreVersion()
+    }
+
     override fun setLogObserver(observer: ILogObserver?) {
         synchronized(this) {
             // Отмена будит читателя, его finally закрывает канал и чистит память ядра

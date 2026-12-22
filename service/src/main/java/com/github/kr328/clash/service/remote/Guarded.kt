@@ -90,6 +90,9 @@ class GuardedClashManager(private val delegate: IClashManager) : IClashManager {
     override fun setLogObserver(observer: ILogObserver?) =
         guardSync("setLogObserver") { delegate.setLogObserver(observer) }
 
+    override fun queryCoreVersion(): String =
+        guardSync("queryCoreVersion") { delegate.queryCoreVersion() }
+
     override suspend fun querySelections(): Map<String, String> =
         guard { delegate.querySelections() }
 

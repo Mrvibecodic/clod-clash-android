@@ -91,7 +91,6 @@ import com.github.kr328.clash.util.startClashService
 import com.github.kr328.clash.util.launchHoldingService
 import com.github.kr328.clash.util.withClash
 import com.github.kr328.clash.util.withProfile
-import com.github.kr328.clash.core.bridge.*
 import com.github.kr328.clash.service.model.Profile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -2436,14 +2435,9 @@ class MainActivity : BaseActivity<MainDesign>() {
         )
     }
 
+    // У службы: свой мост загрузил бы ядро целиком и в процесс экрана
     private suspend fun MainDesign.loadCoreVersion() {
-        setCoreVersion(
-            withContext(Dispatchers.IO) {
-                Bridge.nativeCoreVersion()
-                    .substringBefore('_')
-                    .removePrefix("v")
-            },
-        )
+        setCoreVersion(withClash { queryCoreVersion() })
     }
 
     private suspend fun MainDesign.loadRoutingData() {

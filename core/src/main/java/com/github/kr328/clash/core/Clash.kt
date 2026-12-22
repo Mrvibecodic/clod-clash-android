@@ -56,6 +56,10 @@ object Clash {
         Bridge.nativeReset()
     }
 
+    fun coreVersion(): String {
+        return Bridge.nativeCoreVersion().substringBefore('_').removePrefix("v")
+    }
+
     fun forceGc() {
         Bridge.nativeForceGc()
     }

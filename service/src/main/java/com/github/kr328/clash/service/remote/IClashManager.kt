@@ -42,4 +42,6 @@ interface IClashManager {
     fun queryAlwaysOn(): Int
 
     fun setLogObserver(observer: ILogObserver?)
+
+    fun queryCoreVersion(): String
 }

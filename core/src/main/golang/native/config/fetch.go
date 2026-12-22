@@ -854,9 +854,8 @@ func prefetchProviders(rawCfg *config.RawConfig) {
 	fetchProviders(rawCfg, budgets.Within(time.Now(), prefetchBudget), func(string) {})
 }
 
-// Недокачанные .part остаются после смерти процесса посреди загрузки. Мост
-// поднимается и в процессе интерфейса, пока фоновый может качать, поэтому
-// убираются только файлы, в которые давно ничего не писали: живая загрузка
+// Недокачанные .part остаются после смерти процесса посреди загрузки.
+// Убираются только файлы, в которые давно ничего не писали: живая загрузка
 // обновляет .part непрерывно и укладывается в providerTimeout.
 func DropProviderParts() {
 	parts := constant.Path.Resolve(providerPartsDir)
