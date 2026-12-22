@@ -41,7 +41,12 @@ class AppListCacheModule(service: Service, private val notifyChanges: Boolean = 
     }
 
     override suspend fun run() {
-        val packageChanged = receiveBroadcast(false, Channel.CONFLATED) {
+        // Обновление приложения — тот же пакет с тем же UID: список перечитывать незачем
+        val packageChanged = receiveBroadcast(
+            requireSelf = false,
+            capacity = Channel.CONFLATED,
+            accept = { !it.getBooleanExtra(Intent.EXTRA_REPLACING, false) },
+        ) {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
             addDataScheme("package")

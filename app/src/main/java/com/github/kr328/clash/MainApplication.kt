@@ -17,6 +17,8 @@ import com.github.kr328.clash.update.UpdateNotice
 import com.github.kr328.clash.update.UpdateTask
 import com.github.kr328.clash.design.store.UiStore
 import com.github.kr328.clash.design.store.UiStore.Companion.mainActivityAlias
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 @Suppress("unused")
 class MainApplication : Application(), Configuration.Provider {
@@ -57,11 +59,12 @@ class MainApplication : Application(), Configuration.Provider {
 
             ToggleWidgetProvider.renderRecreated(this)
 
-            UpdateNotice.onBackgroundStart(this)
-
             // Раньше любого воркера этого процесса: «Обновление подписки…» в шторке
             // осталось от загрузки погибшего процесса, снять его больше некому
             ProfileUpdateWorker.dropOrphanedStatus(this)
+
+            // WorkManager поднимается не на главном потоке: на нём ждёт запуск VPN
+            Global.launch(Dispatchers.IO) { UpdateNotice.onBackgroundStart(this@MainApplication) }
         }
     }
 

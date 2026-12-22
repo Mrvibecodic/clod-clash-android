@@ -28,6 +28,7 @@ abstract class Module<E>(val service: Service) {
     protected fun receiveBroadcast(
         requireSelf: Boolean = true,
         capacity: Int = Channel.UNLIMITED,
+        accept: (Intent) -> Boolean = { true },
         configure: IntentFilter.() -> Unit
     ): ReceiveChannel<Intent> {
         val filter = IntentFilter().apply(configure)
@@ -40,7 +41,7 @@ abstract class Module<E>(val service: Service) {
                     return
                 }
 
-                channel.trySend(intent)
+                if (accept(intent)) channel.trySend(intent)
             }
         }
 
