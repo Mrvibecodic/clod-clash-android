@@ -16,11 +16,17 @@ import (
 
 	"github.com/metacubex/mihomo/component/dialer"
 	"github.com/metacubex/mihomo/constant"
+
+	"github.com/sirupsen/logrus"
 )
 
 var errBlocked = errors.New("blocked")
 
 func Init(home, versionName, gitVersion string, platformVersion int) {
+	// Каждую строку журнала ядро пишет ещё и в stdout, а у приложения Android он
+	// никуда не ведёт. Подписчики (logcat, запись журнала) получают строки не отсюда
+	logrus.SetLevel(logrus.FatalLevel)
+
 	log.Infoln("Init core, home: %s, versionName: %s, gitVersion: %s, platformVersion: %d", home, versionName, gitVersion, platformVersion)
 	constant.SetHomeDir(home)
 	if versions := strings.Split(gitVersion, "_"); len(versions) == 3 {
