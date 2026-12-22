@@ -82,13 +82,13 @@ class AccessControlDesign(
             }
             is AccessControlAction.Sort -> {
                 uiStore.accessControlSort = action.value
-                state = state.copy(sort = action.value, loaded = false)
+                state = state.copy(sort = action.value)
 
                 request(Request.ReloadApps)
             }
             is AccessControlAction.Reverse -> {
                 uiStore.accessControlReverse = action.value
-                state = state.copy(reverse = action.value, loaded = false)
+                state = state.copy(reverse = action.value)
 
                 request(Request.ReloadApps)
             }

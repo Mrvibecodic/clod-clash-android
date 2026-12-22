@@ -50,11 +50,13 @@ import com.github.kr328.clash.design.compose.screen.SubscriptionsState
 import com.github.kr328.clash.design.compose.screen.UpdateState
 import com.github.kr328.clash.design.compose.theme.ClodClashTheme
 import com.github.kr328.clash.design.model.AppInfo
+import com.github.kr328.clash.design.util.AppIcons
 import com.github.kr328.clash.service.model.PanelInfo
 import com.github.kr328.clash.service.model.Profile
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -568,36 +570,42 @@ class Screenshots {
         )
     }
 
-    @Test
-    fun apps() = shoot("apps") {
-        val list = apps.mapIndexed { index, (label, color) ->
-            AppInfo(
-                packageName = "com.example." + "app$index",
-                label = label,
-                icon = appIcon(label, color),
-                installTime = 0,
-                updateDate = 0,
-            )
-        }
+    private val appList = apps.mapIndexed { index, (label, _) ->
+        AppInfo(packageName = "com.example.app$index", label = label, installTime = 0, updateDate = 0)
+    }
 
-        AccessControlScreen(
-            state = AccessControlState(
-                apps = list,
-                selected = setOf("com.example.app1", "com.example.app2", "com.example.app6", "com.example.app10"),
-                loaded = true,
-                mode = 1,
-            ),
-            onAction = {},
-        )
+    // Значки прочитаны до снимка: строка берёт их сразу
+    private fun appIcons(): AppIcons {
+        val drawables = apps.mapIndexed { index, (label, color) -> "com.example.app$index" to appIcon(label, color) }.toMap()
+
+        return AppIcons(drawables::getValue).also { icons -> runBlocking { appList.forEach { icons.load(it) } } }
     }
 
     @Test
-    fun appsEmpty() = shoot("apps-empty") {
-        val list = apps.mapIndexed { index, (label, color) ->
-            AppInfo("com.example.app$index", label, appIcon(label, color), 0, 0)
-        }
+    fun apps() {
+        val icons = appIcons()
 
-        AccessControlScreen(state = AccessControlState(apps = list, loaded = true, mode = 1), onAction = {})
+        shoot("apps") {
+            AccessControlScreen(
+                state = AccessControlState(
+                    apps = appList,
+                    selected = setOf("com.example.app1", "com.example.app2", "com.example.app6", "com.example.app10"),
+                    loaded = true,
+                    mode = 1,
+                ),
+                onAction = {},
+                icons = icons,
+            )
+        }
+    }
+
+    @Test
+    fun appsEmpty() {
+        val icons = appIcons()
+
+        shoot("apps-empty") {
+            AccessControlScreen(state = AccessControlState(apps = appList, loaded = true, mode = 1), onAction = {}, icons = icons)
+        }
     }
 
     @Test

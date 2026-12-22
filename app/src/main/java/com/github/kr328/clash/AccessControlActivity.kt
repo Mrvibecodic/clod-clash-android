@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.core.content.getSystemService
+import androidx.core.os.ConfigurationCompat
 import com.github.kr328.clash.common.Global
 import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.design.AccessControlDesign
@@ -184,7 +185,11 @@ class AccessControlActivity : BaseActivity<AccessControlDesign>() {
     }
 
     override fun onDestroy() {
-        if (!isChangingConfigurations) retainedApps = null
+        if (!isChangingConfigurations) {
+            retainedApps = null
+            labels = emptyMap()
+        }
+
         super.onDestroy()
     }
 
@@ -242,11 +247,13 @@ class AccessControlActivity : BaseActivity<AccessControlDesign>() {
             ?.takeIf { it.sort == sort && it.reverse == reverse && it.systemApp == systemApp }
             ?.let { return it.apps }
 
-        return withContext(Dispatchers.IO) {
+        val known = HashMap(labels)
+        val apps = withContext(Dispatchers.IO) {
             val base = compareByDescending<AppInfo> { it.packageName in chosen }
             val comparator = if (reverse) base.thenDescending(sort) else base.then(sort)
 
             val pm = packageManager
+            val locales = ConfigurationCompat.getLocales(resources.configuration).toLanguageTags()
             val packages = pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)
             val launchable = if (systemApp) emptySet() else launchablePackages(pm)
 
@@ -264,12 +271,21 @@ class AccessControlActivity : BaseActivity<AccessControlDesign>() {
                     systemApp || !it.isSystemApp || it.packageName in launchable || it.packageName == GMS_PACKAGE
                 }
                 .map {
-                    it.toAppInfo(pm)
+                    it.toAppInfo(
+                        known.getOrPut(LabelKey(it.packageName, it.lastUpdateTime, locales)) {
+                            it.applicationInfo!!.loadLabel(pm).toString()
+                        },
+                    )
                 }
                 .sortedWith(comparator)
                 .toList()
-                .also { retainedApps = RetainedApps(sort, reverse, systemApp, it) }
         }
+
+        // Экран закрыли посреди чтения — сюда не дойдёт: следующий прочитает список заново
+        retainedApps = RetainedApps(sort, reverse, systemApp, apps)
+        labels = known
+
+        return apps
     }
 
     private val PackageInfo.isSystemApp: Boolean
@@ -298,3 +314,9 @@ private data class RetainedApps(
 )
 
 private var retainedApps: RetainedApps? = null
+
+// Название система читает из пакета самого приложения — самая долгая часть списка.
+// Сам список при сортировке читается заново: установленное за это время в нём есть
+private data class LabelKey(val packageName: String, val updatedAt: Long, val locales: String)
+
+private var labels: Map<LabelKey, String> = emptyMap()

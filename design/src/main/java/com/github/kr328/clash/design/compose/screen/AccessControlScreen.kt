@@ -1,6 +1,5 @@
 package com.github.kr328.clash.design.compose.screen
 
-import android.graphics.drawable.Drawable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,11 +33,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -56,6 +58,7 @@ import com.github.kr328.clash.design.model.AppInfo
 import com.github.kr328.clash.design.model.AppInfoSort
 import com.github.kr328.clash.design.model.SelectedModeHint
 import com.github.kr328.clash.design.model.selectedModeHint
+import com.github.kr328.clash.design.util.AppIcons
 import java.util.Locale
 
 @Immutable
@@ -94,6 +97,7 @@ fun AccessControlScreen(
     state: AccessControlState,
     onAction: (AccessControlAction) -> Unit,
     modifier: Modifier = Modifier,
+    icons: AppIcons = rememberAppIcons(),
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -199,7 +203,11 @@ fun AccessControlScreen(
             return@Scaffold
         }
 
-        LazyColumn(contentPadding = padding) {
+        // Список перечитан (сортировка, фильтр) — показывается с начала, а не с той же
+        // строки, куда бы она ни уехала
+        val scroll = rememberSaveable(state.apps, saver = LazyListState.Saver) { LazyListState() }
+
+        LazyColumn(state = scroll, contentPadding = padding) {
             if (!searching) {
                 item(key = "mode") {
                     Column {
@@ -284,6 +292,7 @@ fun AccessControlScreen(
             items(visible, key = { it.packageName }) { app ->
                 AppRow(
                     app = app,
+                    icons = icons,
                     selected = app.packageName in state.selected,
                     profileNote = when (app.packageName) {
                         in state.excludeFromProfile -> stringResource(R.string.clod_access_sub_exclude)
@@ -414,6 +423,7 @@ private fun CheckableItem(title: String, checked: Boolean, toggle: Boolean, onCl
 @Composable
 private fun AppRow(
     app: AppInfo,
+    icons: AppIcons,
     selected: Boolean,
     profileNote: String?,
     onClick: () -> Unit,
@@ -430,7 +440,7 @@ private fun AppRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start,
     ) {
-        AppIcon(app.icon)
+        AppIcon(app, icons)
         Spacer(Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -465,7 +475,18 @@ private fun AppRow(
 }
 
 @Composable
-private fun AppIcon(drawable: Drawable) {
+private fun rememberAppIcons(): AppIcons {
+    val context = LocalContext.current
+
+    return remember(context) { AppIcons.of(context.packageManager) }
+}
+
+@Composable
+private fun AppIcon(app: AppInfo, icons: AppIcons) {
+    val icon by produceState(icons.cached(app), app, icons) { value = icons.load(app) }
+
+    val drawable = icon ?: return Spacer(Modifier.size(40.dp))
+
     Image(
         painter = rememberDrawablePainter(drawable),
         contentDescription = null,
