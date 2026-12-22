@@ -88,6 +88,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -101,6 +102,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.github.kr328.clash.common.compat.isTelevision
 import com.github.kr328.clash.common.constants.Intents
@@ -647,7 +649,7 @@ private fun HomeTab(
     }
 
     val connected = state.connected
-    val expansion by animateFloatAsState(
+    val expansion = animateFloatAsState(
         targetValue = if (connected) 1f else 0f,
         animationSpec = spring(stiffness = Spring.StiffnessLow),
         label = "homeExpansion",
@@ -700,7 +702,14 @@ private fun HomeTab(
                 )
             }
 
-            Spacer(Modifier.height((40 - 16 * expansion).dp))
+            // Высота читается в раскладке: анимация не пересобирает экран каждый кадр
+            Spacer(
+                Modifier.layout { measurable, _ ->
+                    val spacer = measurable.measure(Constraints.fixed(0, (40 - 16 * expansion.value).dp.roundToPx()))
+
+                    layout(spacer.width, spacer.height) { spacer.place(0, 0) }
+                },
+            )
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -711,6 +720,7 @@ private fun HomeTab(
                     intent = toggleIntent(state.status),
                     connected = connected,
                     session = session,
+                    visible = state.selectedTab == MainTab.Home,
                     onClick = { onAction(MainAction.ToggleStatus) },
                     modifier = Modifier
                         .focusRequester(powerFocus)
@@ -998,6 +1008,7 @@ private fun SessionPowerButton(
     intent: ToggleIntent,
     connected: Boolean,
     session: () -> SessionStats,
+    visible: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1009,6 +1020,7 @@ private fun SessionPowerButton(
         onClick = onClick,
         modifier = modifier,
         caption = formatSession(seconds).takeIf { connected && seconds > 0 },
+        visible = visible,
     )
 }
 

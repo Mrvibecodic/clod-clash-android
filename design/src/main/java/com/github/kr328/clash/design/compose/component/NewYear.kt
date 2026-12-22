@@ -1,24 +1,10 @@
 package com.github.kr328.clash.design.compose.component
 
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.os.PowerManager
-import android.provider.Settings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
@@ -38,80 +24,11 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import kotlinx.coroutines.delay
 import kotlin.math.floor
 import kotlin.math.sin
 import kotlin.random.Random
-
-// NaN — анимация стоит: всё светится ровно
-@Composable
-private fun rememberTwinkle(visible: Boolean): State<Float> {
-    val context = LocalContext.current
-    val phase = remember { mutableFloatStateOf(Float.NaN) }
-    var powerSave by remember { mutableStateOf(false) }
-    var reduceMotion by remember { mutableStateOf(false) }
-
-    fun read() {
-        powerSave = ContextCompat.getSystemService(context, PowerManager::class.java)?.isPowerSaveMode == true
-        reduceMotion = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    }
-
-    LifecycleResumeEffect(context) {
-        read()
-
-        onPauseOrDispose { }
-    }
-
-    DisposableEffect(context) {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context?, intent: Intent?) {
-                read()
-            }
-        }
-
-        ContextCompat.registerReceiver(
-            context,
-            receiver,
-            IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
-            ContextCompat.RECEIVER_NOT_EXPORTED,
-        )
-
-        onDispose { context.unregisterReceiver(receiver) }
-    }
-
-    val active = visible && !powerSave && !reduceMotion
-
-    // Кадры Compose стоят, пока экран не на переднем плане, — цикл стоит вместе с ними
-    LaunchedEffect(active) {
-        if (!active) {
-            phase.floatValue = Float.NaN
-
-            return@LaunchedEffect
-        }
-
-        var start = -1L
-
-        while (true) {
-            withFrameMillis { now ->
-                if (start < 0) start = now
-
-                phase.floatValue = ((now - start) % TWINKLE_WRAP_MS) / 1000f
-            }
-
-            delay(TWINKLE_FRAME_MS)
-        }
-    }
-
-    return phase
-}
-
-private const val TWINKLE_FRAME_MS = 25L
-private const val TWINKLE_WRAP_MS = 3_600_000L
 
 private fun bulbAlpha(phase: Float, k: Int): Float =
     if (phase.isNaN()) 1f else 0.6f + 0.4f * sin(phase * 2.24f + k * 1.6f)
@@ -181,7 +98,7 @@ fun NewYearBackdrop(
     scroll: () -> Int,
 ) {
     val palette = newYearPalette()
-    val twinkle = rememberTwinkle(visible)
+    val twinkle = rememberSlowClock(visible)
     val cache = remember { SceneCache() }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
