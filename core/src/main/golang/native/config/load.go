@@ -7,6 +7,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"cfa/native/config/dryrun"
 	"cfa/native/config/panel"
 	"cfa/native/report"
 	"cfa/native/subtitle"
@@ -194,20 +195,12 @@ func unlockParse() {
 	applyPendingDefault()
 }
 
+// Parse — разбор без применения: ради проверки или чтения узлов
 func Parse(rawConfig *config.RawConfig) (*config.Config, error) {
 	parseMutex.Lock()
 	defer unlockParse()
 
-	return parseLocked(rawConfig)
-}
-
-func parseLocked(rawConfig *config.RawConfig) (*config.Config, error) {
-	cfg, err := config.ParseRawConfig(rawConfig)
-	if err != nil {
-		return nil, err
-	}
-
-	return cfg, nil
+	return dryrun.Parse(rawConfig)
 }
 
 func Load(path string) error {
@@ -243,7 +236,7 @@ func Load(path string) error {
 		return ErrLoadCancelled
 	}
 
-	cfg, err := parseLocked(rawCfg)
+	cfg, err := config.ParseRawConfig(rawCfg)
 	if err != nil {
 		log.Errorln("Load %s: %s", path, err.Error())
 
@@ -301,7 +294,7 @@ func SwitchMode(profileDir, session string) bool {
 		return false
 	}
 
-	tunnel.SetMode(mode)
+	dryrun.SetMode(mode)
 
 	// Подписка обновилась тем же конфигом (ядро не перезагружалось), а список
 	// серверов только для мобильной сети мог смениться
