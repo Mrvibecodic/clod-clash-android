@@ -23,6 +23,7 @@ import (
 	budgets "cfa/native/config/budget"
 	"cfa/native/config/delivery"
 	"cfa/native/config/localproviders"
+	"cfa/native/config/logo"
 	"cfa/native/config/panel"
 	"cfa/native/config/sentinel"
 
@@ -526,6 +527,11 @@ func FetchAndValid(
 	refused := false
 	replaced := false
 
+	saveLogo := func() string { return info.LogoFile }
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
 	if _, err := os.Stat(configPath); os.IsNotExist(err) || force {
 		url, err := U.Parse(url)
 		if err != nil {
@@ -578,7 +584,10 @@ func FetchAndValid(
 
 		panel.ApplyHeaders(&info, header.Raw, url.String())
 
-		info.LogoFile = fetchLogo(path, info.LogoURL, budget)
+		// Срок — до запуска: budget общий с загрузкой провайдеров
+		window, _ := budget.Window(time.Now(), logo.Timeout)
+
+		saveLogo = logo.Fetch(ctx, path, info.LogoURL, userAgent(), window)
 	}
 
 	defer runtime.GC()
@@ -588,7 +597,7 @@ func FetchAndValid(
 		firstReport = func(string) {}
 	}
 
-	err := verifyProfile(path, info, budget, firstReport)
+	err := verifyProfile(path, info, saveLogo, budget, firstReport)
 	if err != nil && refused && !replaced {
 		log.Warnln("The panel refused this device and sent a configuration the core rejects (%s), taking the servers away", err.Error())
 
@@ -596,7 +605,7 @@ func FetchAndValid(
 			return err
 		}
 
-		err = verifyProfile(path, info, budget, reportStatus)
+		err = verifyProfile(path, info, saveLogo, budget, reportStatus)
 	}
 
 	if err != nil && refused {
@@ -606,17 +615,17 @@ func FetchAndValid(
 			return err
 		}
 
-		err = verifyProfile(path, info, budget, reportStatus)
+		err = verifyProfile(path, info, saveLogo, budget, reportStatus)
 	}
 
 	return err
 }
 
 // panelInfo — panel.json с заголовками этой загрузки: пишется здесь, вместе с
-// группами разобранного конфига, до загрузки провайдеров и проверки ядром. На
-// ветке отказа устройству проверок до трёх — столько же записей; папка загрузки
-// при неудаче выбрасывается целиком.
-func verifyProfile(path string, panelInfo panel.Info, budget *budgets.Budget, reportStatus func(string)) error {
+// группами разобранного конфига и логотипом (он качается одновременно с
+// провайдерами), до проверки ядром. На ветке отказа устройству проверок до
+// трёх — столько же записей; папка загрузки при неудаче выбрасывается целиком.
+func verifyProfile(path string, panelInfo panel.Info, saveLogo func() string, budget *budgets.Budget, reportStatus func(string)) error {
 	rawCfg, err := unmarshalProfile(path)
 	if err != nil {
 		return fmt.Errorf("%s: %w", configRejected, err)
@@ -650,11 +659,13 @@ func verifyProfile(path string, panelInfo panel.Info, budget *budgets.Budget, re
 		log.Infoln("Subscription sent placeholders instead of servers: %s", strings.Join(report.Remarks, " | "))
 	}
 
+	fetchProviders(rawCfg, budget, reportStatus)
+
+	panelInfo.LogoFile = saveLogo()
+
 	if err := panel.Write(path, panelInfo); err != nil {
 		return err
 	}
-
-	fetchProviders(rawCfg, budget, reportStatus)
 
 	bytes, _ := json.Marshal(&Status{
 		Action:      "Verifying",
