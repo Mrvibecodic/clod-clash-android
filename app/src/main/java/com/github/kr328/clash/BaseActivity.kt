@@ -164,6 +164,14 @@ abstract class BaseActivity<D : Design<*>> : AppCompatActivity(),
     }
 
     suspend fun setContentDesign(design: D) {
+        // Окна ещё нет — экран ставится сразу: отложенный на него post сработал бы
+        // после первой отрисовки, и заставка сменялась бы пустым фоном
+        if (!window.decorView.isAttachedToWindow) {
+            this.design = design
+
+            return
+        }
+
         suspendCoroutine<Unit> {
             window.decorView.post {
                 this.design = design
