@@ -200,6 +200,18 @@ jobs:
         if: success()
         run: ./gradlew --no-daemon app:assembleStandardDebug -Pclod.abi=arm64-v8a
 
+      # Флаг компоновщика доходит до него через переменную среды: отвалится —
+      # сборка останется зелёной, а библиотека молча вырастет на 6 МБ.
+      - name: Check Packed Relocations
+        if: success()
+        run: |
+          set -euo pipefail
+          READELF=$(find "$ANDROID_HOME/ndk" -name 'llvm-readelf' -print -quit)
+          [[ -n "$READELF" && -x "$READELF" ]] || { echo "::error::llvm-readelf не найден в $ANDROID_HOME/ndk"; exit 1; }
+          unzip -q -o app/build/outputs/apk/standard/debug/*-arm64-v8a-debug.apk lib/arm64-v8a/libclash.so -d "$RUNNER_TEMP/apk"
+          dynamic=$("$READELF" -d "$RUNNER_TEMP/apk/lib/arm64-v8a/libclash.so")
+          grep -q ANDROID_RELA <<< "$dynamic" || { echo "::error::libclash.so собрана без --pack-dyn-relocs=android"; exit 1; }
+
       # 32-разрядная сборка Go не проверялась ни разу до пуша тега, хотя в дереве
       # лежит патч тулчейна специально под неё: поломка всплывала уже после того,
       # как черновик релиза создан. Гоняем только Go-библиотеку под armeabi-v7a,

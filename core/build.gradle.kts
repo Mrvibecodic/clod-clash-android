@@ -60,6 +60,11 @@ afterEvaluate {
         it.inputs.dir("src/foss/golang/clash")
         // Модуль cfa собирается главным: без флага Go вписывает в .so коммит клиента и зовёт git на каждой сборке.
         it.environment("GOFLAGS", listOfNotNull(System.getenv("GOFLAGS"), "-buildvcs=false").joinToString(" "))
+        // Таблица адресов библиотеки — в сжатом виде: на 64 битах она занимала 7 МБ. Вид
+        // `relr` ещё плотнее, но его понимает только Android 9 и новее.
+        val ldflags = "${System.getenv("CGO_LDFLAGS") ?: "-O2 -g"} -Wl,--pack-dyn-relocs=android"
+        it.environment("CGO_LDFLAGS", ldflags)
+        it.inputs.property("ldflags", ldflags)
     }
 }
 
