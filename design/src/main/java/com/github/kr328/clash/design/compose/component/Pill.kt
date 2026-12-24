@@ -31,6 +31,7 @@ fun Pill(
     vertical: Dp = 4.dp,
     fontWeight: FontWeight = FontWeight.SemiBold,
     onClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
     contentDescription: String? = null,
     content: @Composable () -> Unit,
 ) {
@@ -41,7 +42,7 @@ fun Pill(
             .then(
                 if (onClick != null) {
                     Modifier
-                        .clickable(role = Role.Button, onClick = onClick)
+                        .clickable(onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
                         .semantics { contentDescription?.let { this.contentDescription = it } }
                 } else {
                     Modifier

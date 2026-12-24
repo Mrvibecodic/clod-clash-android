@@ -23,6 +23,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -92,6 +93,9 @@ fun DelayPill(
     marksOnly: Boolean = false,
     bounds: PingBounds = PingBounds(),
     modifier: Modifier = Modifier,
+    checking: Boolean = false,
+    // Проверить этот сервер
+    onCheck: (() -> Unit)? = null,
 ) {
     val mark = delayMark(delay, bounds)
 
@@ -107,8 +111,15 @@ fun DelayPill(
         container = if (untested) MaterialTheme.colorScheme.surfaceVariant else color.statusContainer(on),
         contentColor = if (untested) MaterialTheme.colorScheme.onSurfaceVariant else color.statusText(),
         modifier = modifier.widthIn(min = 52.dp),
+        onClick = onCheck,
+        onClickLabel = stringResource(R.string.clod_test_delay),
     ) {
-        Text(text = if (untested) "—" else delayLabel(mark, delay, marksOnly))
+        // Прежнее число остаётся на месте невидимым: плашка не меняет размер
+        Text(
+            text = if (untested) "—" else delayLabel(mark, delay, marksOnly),
+            modifier = if (checking) Modifier.alpha(0f) else Modifier,
+        )
+        if (checking) ToolbarSpinner(size = 12.dp)
     }
 }
 
@@ -131,6 +142,8 @@ fun ProxyRow(
     // Сервер только для мобильной сети (clod-mobile-only); виден он только в ней
     mobileOnly: Boolean = false,
     group: Boolean = false,
+    checking: Boolean = false,
+    onCheckDelay: (() -> Unit)? = null,
 ) {
     val (flag, name) = remember(title) { splitFlag(title) }
 
@@ -225,6 +238,18 @@ fun ProxyRow(
             on = on,
             marksOnly = marksOnly,
             bounds = pingBounds,
+            // Место под зону касания: промах мимо плашки выбрал бы сервер
+            modifier = if (onCheckDelay != null) Modifier.minimumInteractiveComponentSize() else Modifier,
+            checking = checking,
+            onCheck = onCheckDelay?.let { check ->
+                {
+                    if (!checking) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+
+                        check()
+                    }
+                }
+            },
         )
         Spacer(Modifier.width(6.dp))
         Box(

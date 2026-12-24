@@ -86,11 +86,12 @@ func profileNodes(path string) (proxies []C.Proxy, url string, find func(string)
 	return proxies, profileTestURL(rawCfg), find, release, nil
 }
 
-// TestProfileDelays — задержки узлов подписки без туннеля; заглушки панели
+// TestProfileDelays — задержки узлов подписки без туннеля (node — только
+// этого узла, рядом с идущим замером всех; пусто — всех); заглушки панели
 // не проверяются, не в мобильной сети (cellular=false) — и серверы только
 // для неё: их не видно — ни их, ни серверов, что соединяются через них, и у
 // провайдеров тоже.
-func TestProfileDelays(path string, cellular bool) (map[string]int, error) {
+func TestProfileDelays(path string, cellular bool, node string) (map[string]int, error) {
 	result := map[string]int{}
 
 	// Корень проб берётся ДО разбора профиля: иначе отмена, пришедшая на старте
@@ -99,8 +100,23 @@ func TestProfileDelays(path string, cellular bool) (map[string]int, error) {
 
 	// Новый замер гасит прежний: человек сменил подписку посреди замера, а
 	// прежний мерил бы дальше, занимая пробы и подменяя ход замера на экране
-	run := startProfileRun(root)
+	run := newProfileRun(root)
 	defer run.finish()
+
+	pool := nodeProbes
+
+	if node == "" {
+		run.replaceCurrent()
+
+		pool = screenProbes
+	} else {
+		select {
+		case nodeProfiles <- struct{}{}:
+			defer func() { <-nodeProfiles }()
+		case <-run.ctx.Done():
+			return result, nil
+		}
+	}
 
 	proxies, url, find, release, err := profileNodes(path)
 	defer release()
@@ -119,6 +135,10 @@ func TestProfileDelays(path string, cellular bool) (map[string]int, error) {
 
 	if !cellular && len(info.MobileOnly) > 0 {
 		proxies = slices.DeleteFunc(proxies, hidden.HidesBy(info.MobileOnly, find))
+	}
+
+	if node != "" {
+		proxies = slices.DeleteFunc(proxies, func(p C.Proxy) bool { return p.Name() != node })
 	}
 
 	if len(proxies) == 0 {
@@ -148,8 +168,8 @@ func TestProfileDelays(path string, cellular bool) (map[string]int, error) {
 			defer run.done.Add(1)
 
 			select {
-			case screenProbes.slots <- struct{}{}:
-				defer func() { <-screenProbes.slots }()
+			case pool.slots <- struct{}{}:
+				defer func() { <-pool.slots }()
 			case <-ctx.Done():
 				return
 			}
@@ -203,6 +223,10 @@ func TestProfileDelays(path string, cellular bool) (map[string]int, error) {
 	return result, nil
 }
 
+// nodeProfiles — сколько подписок разобрано ради одного сервера разом: каждая
+// живёт до конца его пробы, и серия нажатий держала бы их десятками
+var nodeProfiles = make(chan struct{}, 3)
+
 var (
 	errNothingMeasured = errors.New("profile delay test interrupted: no node was measured")
 	errRunSuperseded   = errors.New("profile delay test superseded")
@@ -224,10 +248,14 @@ var (
 	currentProfileRun *profileRun
 )
 
-func startProfileRun(root context.Context) *profileRun {
+func newProfileRun(root context.Context) *profileRun {
 	run := &profileRun{}
 	run.ctx, run.cancel = context.WithCancelCause(root)
 
+	return run
+}
+
+func (run *profileRun) replaceCurrent() {
 	profileRunMu.Lock()
 	defer profileRunMu.Unlock()
 
@@ -238,8 +266,6 @@ func startProfileRun(root context.Context) *profileRun {
 	}
 
 	currentProfileRun = run
-
-	return run
 }
 
 func (run *profileRun) finish() {

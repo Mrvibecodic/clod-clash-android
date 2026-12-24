@@ -67,6 +67,7 @@ class MainDesign(
         data class ToggleFavorite(val name: String) : Request
         data class DismissPromo(val profile: UUID, val fingerprint: String) : Request
         data object UrlTest : Request
+        data class TestProxy(val group: String, val name: String) : Request
         data class PatchMode(val mode: TunnelState.Mode) : Request
 
         data class OpenUrl(val url: String) : Request
@@ -146,6 +147,7 @@ class MainDesign(
             MainAction.UpdateRoutingData -> request(Request.UpdateRoutingData)
             is MainAction.UpdateRoutingDataProvider -> request(Request.UpdateRoutingDataProvider(action.key))
             MainAction.TestDelays -> request(Request.UrlTest)
+            is MainAction.TestDelay -> request(Request.TestProxy(action.group, action.name))
             is MainAction.ToggleFavorite -> request(Request.ToggleFavorite(action.name))
             is MainAction.DismissPromo -> {
                 val fingerprint = promoFingerprint(action.promo)
@@ -540,6 +542,17 @@ class MainDesign(
         withContext(Dispatchers.Main) {
             state = state.copy(
                 servers = state.servers.copy(testing = testing, measuring = measuring, measured = measured),
+            )
+        }
+    }
+
+    suspend fun setProxyChecking(group: String, name: String, checking: Boolean) {
+        withContext(Dispatchers.Main) {
+            val node = group to name
+            val servers = state.servers
+
+            state = state.copy(
+                servers = servers.copy(checking = if (checking) servers.checking + node else servers.checking - node),
             )
         }
     }

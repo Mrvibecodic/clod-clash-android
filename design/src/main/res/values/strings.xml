@@ -460,6 +460,7 @@
     <string name="clod_mode_saved_offline">Saved for this subscription; it will be applied when you connect</string>
     <string name="clod_select_failed">Could not select this server. Update the subscription and try again.</string>
     <string name="clod_test_delays">Test delays</string>
+    <string name="clod_test_delay">Test this server\'s delay</string>
     <string name="clod_no_servers">No servers</string>
     <string name="clod_notice_expand">Show full text</string>
     <string name="clod_notice_collapse">Collapse</string>

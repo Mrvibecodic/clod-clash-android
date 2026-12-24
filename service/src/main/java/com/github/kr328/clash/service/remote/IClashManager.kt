@@ -17,10 +17,11 @@ interface IClashManager {
 
     suspend fun querySelections(): Map<String, String>
 
-    suspend fun healthCheck(group: String)
+    // node — один сервер, пусто — все
+    suspend fun healthCheck(group: String, node: String)
     suspend fun healthCheckGroups(groups: List<String>, exclude: List<String>, force: Boolean)
 
-    suspend fun testProfileDelays(uuid: UUID, cellular: Boolean): String
+    suspend fun testProfileDelays(uuid: UUID, cellular: Boolean, node: String): String
     fun queryProfileDelayProgress(): Long
     fun queryFreezeMarks(uuid: UUID): Map<String, String>
     suspend fun updateProvider(type: Provider.Type, name: String)

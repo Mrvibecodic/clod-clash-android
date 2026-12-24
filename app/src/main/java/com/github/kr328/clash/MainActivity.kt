@@ -560,6 +560,8 @@ class MainActivity : BaseActivity<MainDesign>() {
                         }
                         is MainDesign.Request.UrlTest ->
                             launch { design.runHealthCheck(manual = true) }
+                        is MainDesign.Request.TestProxy ->
+                            launch { design.testProxy(request.group, request.name) }
                         is MainDesign.Request.ToggleFavorite -> {
                             favoritesProfile?.let { profile ->
                                 val current = uiStore.favorites(profile)
@@ -1449,7 +1451,7 @@ class MainActivity : BaseActivity<MainDesign>() {
             val first = proxyGroupNames.getOrNull(selectedGroup)
 
             if (first != null) {
-                withClash { healthCheck(first) }
+                withClash { healthCheck(first, "") }
             }
 
             val others = proxyGroupNames.filter { it != first }
@@ -1504,6 +1506,42 @@ class MainActivity : BaseActivity<MainDesign>() {
 
         // Нажатие во время круга: только что промеренные живые узлы не перемеряются
         runHealthCheck(manual = queuedManually, force = false)
+    }
+
+    // Один сервер по нажатию на его задержку. Идущему замеру групп не мешает и
+    // свежести остальных не меняет
+    private suspend fun MainDesign.testProxy(group: String, name: String) {
+        if (serversReadOnly) return
+
+        if (serversLoading) {
+            showToast(DesignR.string.clod_test_loading, ToastDuration.Long)
+
+            return
+        }
+
+        setProxyChecking(group, name, true)
+
+        try {
+            val profile = offlineProfile
+
+            if (offlineGroups.isNotEmpty() && profile != null) {
+                val measured = OfflineDelays.measure(profile, leafOf(name)?.server ?: name)
+
+                if (offlineProfile == profile) offlineDelays += measured
+            } else {
+                withClash { healthCheck(group, name) }
+            }
+
+            proxyGroupNames.indexOf(group).takeIf { it >= 0 }?.let { reloadProxyGroup(it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("Test server: $e", e)
+
+            showExceptionToast(e, DesignR.string.clod_delay_failed)
+        } finally {
+            setProxyChecking(group, name, false)
+        }
     }
 
     // clod:freeze — пометки «режется» считает служба; экран только читает
@@ -1673,14 +1711,7 @@ class MainActivity : BaseActivity<MainDesign>() {
             selectable = !readOnly && group.type in OFFLINE_SELECTABLE_GROUPS,
             pinned = if (!readOnly && group.type in OFFLINE_PINNABLE_GROUPS) saved.orEmpty() else null,
             proxies = shown.proxies.map { name ->
-                // Вложенная группа — сервер, на котором она стоит, и его задержка
-                val leaf = offlineLeaf(
-                    name,
-                    offlineRouteGroups,
-                    saved = { pendingOf(it) ?: offlineSelections[it] },
-                    gone = offlineGone,
-                    hides = offlineHides,
-                )
+                val leaf = leafOf(name)
 
                 Proxy(
                     name = name,
@@ -1698,6 +1729,15 @@ class MainActivity : BaseActivity<MainDesign>() {
 
         return shown.now
     }
+
+    // Вложенная группа — сервер, на котором она стоит, и его задержка
+    private fun leafOf(name: String) = offlineLeaf(
+        name,
+        offlineRouteGroups,
+        saved = { pendingOf(it) ?: offlineSelections[it] },
+        gone = offlineGone,
+        hides = offlineHides,
+    )
 
     private suspend fun MainDesign.notifyDelaysUnavailable(delays: List<Int>) {
         // 0 — узел не промерен: судить можно только по промеренным

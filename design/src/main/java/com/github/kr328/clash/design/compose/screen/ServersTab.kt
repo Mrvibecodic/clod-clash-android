@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.github.kr328.clash.common.compat.isTelevision
 import com.github.kr328.clash.common.log.Log
+import com.github.kr328.clash.core.model.Proxy
 import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.util.GroupLabel
@@ -149,6 +150,8 @@ fun ServersTab(
     val hideBadges = active?.panel?.hideBadges == true
     val mobileOnly = active?.panel?.mobileOnly.orEmpty().toSet()
 
+    val testable = state.groups.isNotEmpty() && !state.readOnly && noServers == null
+
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -194,7 +197,7 @@ fun ServersTab(
             // держит фокус: на ТВ пульт иначе теряет его
             IconButton(
                 onClick = { if (!state.testing) onAction(MainAction.TestDelays) },
-                enabled = state.groups.isNotEmpty() && !state.readOnly && noServers == null,
+                enabled = testable,
             ) {
                 if (state.testing) {
                     ToolbarSpinner(size = 24.dp)
@@ -343,6 +346,10 @@ fun ServersTab(
                                 ?.let { stringResource(R.string.clod_proxy_now, proxy.currentTitle.ifEmpty { it }.bidiIsolated()) },
                         ),
                         delay = proxy.delay,
+                        checking = (group.name to proxy.name) in state.checking,
+                        onCheckDelay = {
+                            if (!state.testing) onAction(MainAction.TestDelay(group.name, proxy.name))
+                        }.takeIf { testable && proxy.hasDelay(state.offline) },
                         marksOnly = active?.panel?.disablePing == true,
                         pingBounds = active?.panel.pingBounds(),
                         selected = proxy.name == group.now,
@@ -362,6 +369,14 @@ fun ServersTab(
             }
         }
     }
+}
+
+// Без туннеля меряются только серверы: у встроенных и у группы, которая не стоит на
+// сервере, задержки нет
+internal fun Proxy.hasDelay(offline: Boolean): Boolean {
+    val server = if (isGroup) current else name
+
+    return !offline || (server.isNotEmpty() && server !in BUILTIN_OUTBOUNDS)
 }
 
 // Выбранный сервер группы над списком, пока его строку не видно; нажатие

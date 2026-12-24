@@ -102,8 +102,8 @@ class ClashManager(private val context: Context) : IClashManager,
 
     override fun queryFreezeMarks(uuid: UUID): Map<String, String> = FreezeChecks.marks(uuid)
 
-    override suspend fun testProfileDelays(uuid: UUID, cellular: Boolean): String = withContext(Dispatchers.IO) {
-        Clash.testProfileDelays(context.importedDir.resolve(uuid.toString()), cellular)
+    override suspend fun testProfileDelays(uuid: UUID, cellular: Boolean, node: String): String = withContext(Dispatchers.IO) {
+        Clash.testProfileDelays(context.importedDir.resolve(uuid.toString()), cellular, node)
     }
 
     override fun queryProfileDelayProgress(): Long = Clash.queryProfileDelayProgress()
@@ -225,8 +225,8 @@ class ClashManager(private val context: Context) : IClashManager,
         return store.vpnAlwaysOn
     }
 
-    override suspend fun healthCheck(group: String) {
-        return Clash.healthCheck(group).await()
+    override suspend fun healthCheck(group: String, node: String) {
+        return Clash.healthCheck(group, node).await()
     }
 
     override suspend fun healthCheckGroups(groups: List<String>, exclude: List<String>, force: Boolean) {

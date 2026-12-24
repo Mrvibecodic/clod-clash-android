@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -58,6 +59,8 @@ var (
 
 	screenProbes  = &probePool{tag: "screen", slots: make(chan struct{}, healthCheckConcurrency)}
 	serviceProbes = &probePool{tag: "service", slots: make(chan struct{}, healthCheckConcurrency)}
+	// Один сервер по нажатию: не ждёт очереди за замером всех групп
+	nodeProbes = &probePool{tag: "node", slots: make(chan struct{}, healthCheckConcurrency)}
 )
 
 func probeContext() context.Context {
@@ -323,11 +326,17 @@ func GroupTestURL(g outboundgroup.ProxyGroup) string {
 	return url
 }
 
-func HealthCheck(name string) error {
-	return healthCheckGroup(screenProbes, name)
+// HealthCheck — задержки серверов группы; node — только этого её сервера
+// (вложенной группы), пусто — всех
+func HealthCheck(name, node string) error {
+	if node != "" {
+		return healthCheckGroup(nodeProbes, name, node)
+	}
+
+	return healthCheckGroup(screenProbes, name, "")
 }
 
-func healthCheckGroup(pool *probePool, name string) error {
+func healthCheckGroup(pool *probePool, name, node string) error {
 	p := tunnel.Proxies()[name]
 
 	if p == nil {
@@ -356,6 +365,16 @@ func healthCheckGroup(pool *probePool, name string) error {
 		log.Infoln("Health check `%s`: every server is hidden", name)
 
 		return nil
+	}
+
+	if node != "" {
+		proxies = slices.DeleteFunc(slices.Clone(proxies), func(px C.Proxy) bool { return px.Name() != node })
+
+		if len(proxies) == 0 {
+			log.Warnln("Request health check for `%s`: no such member", name)
+
+			return nil
+		}
 	}
 
 	url, statusKey, expectedStatus := groupCheckOptions(g)
@@ -741,7 +760,7 @@ func ProbeCurrentNodes() {
 
 				if reselect {
 					safego.Go("healthCheck", func() {
-						_ = healthCheckGroup(serviceProbes, group)
+						_ = healthCheckGroup(serviceProbes, group, "")
 					})
 				}
 			}

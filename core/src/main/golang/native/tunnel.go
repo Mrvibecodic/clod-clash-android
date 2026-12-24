@@ -56,10 +56,10 @@ func queryGroup(name C.c_string) (result *C.char) {
 }
 
 //export healthCheck
-func healthCheck(completable unsafe.Pointer, name C.c_string) {
+func healthCheck(completable unsafe.Pointer, name, node C.c_string) {
 	defer guard("healthCheck", func() {})()
 
-	n := C.GoString(name)
+	group, member := C.GoString(name), C.GoString(node)
 
 	safego.Go("healthCheck", func() {
 		err := func() (err error) {
@@ -67,7 +67,7 @@ func healthCheck(completable unsafe.Pointer, name C.c_string) {
 				err = panicError("healthCheck", r)
 			})()
 
-			return tunnel.HealthCheck(n)
+			return tunnel.HealthCheck(group, member)
 		}()
 
 		C.complete(completable, marshalError(err))
@@ -108,10 +108,10 @@ func healthCheckGroups(completable unsafe.Pointer, request C.c_string) {
 }
 
 //export testProfileDelays
-func testProfileDelays(path C.c_string, cellular C.int) (result *C.char) {
+func testProfileDelays(path C.c_string, cellular C.int, node C.c_string) (result *C.char) {
 	defer guard("testProfileDelays", func() {})()
 
-	delays, err := tunnel.TestProfileDelays(C.GoString(path), cellular != 0)
+	delays, err := tunnel.TestProfileDelays(C.GoString(path), cellular != 0, C.GoString(node))
 	if err != nil {
 		return nil
 	}

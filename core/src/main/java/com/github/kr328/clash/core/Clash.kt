@@ -154,9 +154,10 @@ object Clash {
             ?: ProxyGroup("Unknown", emptyList(), "")
     }
 
-    fun healthCheck(name: String): CompletableDeferred<Unit> {
+    // node — один сервер группы, пусто — вся группа
+    fun healthCheck(name: String, node: String): CompletableDeferred<Unit> {
         return CompletableDeferred<Unit>().apply {
-            Bridge.nativeHealthCheck(this, name)
+            Bridge.nativeHealthCheck(this, name, node)
         }
     }
 
@@ -205,8 +206,8 @@ object Clash {
     // cellular — сеть мобильная: без неё серверы только для мобильной сети не проверяются
     // Не измерено ничего, хотя было что мерить (замер прерван, профиль не
     // разобран, сбой в ядре), — ошибка, а не пустой итог
-    fun testProfileDelays(path: File, cellular: Boolean): String {
-        return Bridge.nativeTestProfileDelays(path.absolutePath, cellular)
+    fun testProfileDelays(path: File, cellular: Boolean, node: String): String {
+        return Bridge.nativeTestProfileDelays(path.absolutePath, cellular, node)
             ?: throw ClashException("profile delay test: no node was measured")
     }
 

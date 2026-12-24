@@ -108,14 +108,14 @@ class GuardedClashManager(private val delegate: IClashManager) : IClashManager {
     override suspend fun resetProviderValues(uuid: UUID, keys: List<String>) =
         guard { delegate.resetProviderValues(uuid, keys) }
 
-    override suspend fun healthCheck(group: String) =
-        guard { delegate.healthCheck(group) }
+    override suspend fun healthCheck(group: String, node: String) =
+        guard { delegate.healthCheck(group, node) }
 
     override suspend fun healthCheckGroups(groups: List<String>, exclude: List<String>, force: Boolean) =
         guard { delegate.healthCheckGroups(groups, exclude, force) }
 
-    override suspend fun testProfileDelays(uuid: UUID, cellular: Boolean): String =
-        guard { delegate.testProfileDelays(uuid, cellular) }
+    override suspend fun testProfileDelays(uuid: UUID, cellular: Boolean, node: String): String =
+        guard { delegate.testProfileDelays(uuid, cellular, node) }
 
     override fun queryProfileDelayProgress(): Long =
         guardSync("queryProfileDelayProgress") { delegate.queryProfileDelayProgress() }

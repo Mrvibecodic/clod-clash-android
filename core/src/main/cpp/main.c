@@ -170,13 +170,15 @@ Java_com_github_kr328_clash_core_bridge_Bridge_nativeQueryGroup(JNIEnv *env, job
 JNIEXPORT void JNICALL
 Java_com_github_kr328_clash_core_bridge_Bridge_nativeHealthCheck(JNIEnv *env, jobject thiz,
                                                                  jobject completable,
-                                                                 jstring name) {
+                                                                 jstring name,
+                                                                 jstring node) {
     TRACE_METHOD();
 
     jobject _completable = new_global(completable);
     scoped_string _name = get_string(name);
+    scoped_string _node = get_string(node);
 
-    healthCheck(_completable, _name);
+    healthCheck(_completable, _name, _node);
 }
 
 JNIEXPORT void JNICALL
@@ -205,12 +207,14 @@ Java_com_github_kr328_clash_core_bridge_Bridge_nativeQueryProfileDelayProgress(J
 JNIEXPORT jstring JNICALL
 Java_com_github_kr328_clash_core_bridge_Bridge_nativeTestProfileDelays(JNIEnv *env, jobject thiz,
                                                                       jstring path,
-                                                                      jboolean cellular) {
+                                                                      jboolean cellular,
+                                                                      jstring node) {
     TRACE_METHOD();
 
     scoped_string _path = get_string(path);
+    scoped_string _node = get_string(node);
 
-    scoped_string response = testProfileDelays(_path, (int) cellular);
+    scoped_string response = testProfileDelays(_path, (int) cellular, _node);
 
     if (response == NULL)
         return NULL;

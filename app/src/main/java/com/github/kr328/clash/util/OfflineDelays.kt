@@ -102,7 +102,7 @@ object OfflineDelays {
 
                             watch?.register()
 
-                            testProfileDelays(profile, NetworkKey.cellularNow(Global.application))
+                            testProfileDelays(profile, NetworkKey.cellularNow(Global.application), "")
                         }
 
                         // Сеть пропала, и замер домерил в разрыв: итог ложный. Ждём её
@@ -122,13 +122,7 @@ object OfflineDelays {
                     }
                 }
 
-                delays = try {
-                    Json.Default.decodeFromString(serializer, raw)
-                } catch (e: Exception) {
-                    Log.w("Parse offline delays: $e", e)
-
-                    emptyMap()
-                }
+                delays = decode(raw)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -139,6 +133,18 @@ object OfflineDelays {
 
             publish(run, if (dropped) State.Idle else State.Done(profile, delays, failure))
         }
+    }
+
+    // Один сервер по нажатию — рядом с замером всех, без хода и перезапусков
+    suspend fun measure(profile: UUID, server: String): Map<String, Int> =
+        decode(withClash { testProfileDelays(profile, NetworkKey.cellularNow(Global.application), server) })
+
+    private fun decode(raw: String): Map<String, Int> = try {
+        Json.Default.decodeFromString(serializer, raw)
+    } catch (e: Exception) {
+        Log.w("Parse offline delays: $e", e)
+
+        emptyMap()
     }
 
     // Ход замера — только для подписи: сбой опроса замер не прерывает

@@ -205,6 +205,8 @@ data class ServersState(
     val measuring: Int = 0,
     // Сколько из measuring уже измерено; 0 — хода замера не видно
     val measured: Int = 0,
+    // Группа и сервер, чья задержка проверяется по нажатию на неё
+    val checking: Set<Pair<String, String>> = emptySet(),
     val offline: Boolean = false,
     // Список из файла подписки, пока туннель её загружает
     val loading: Boolean = false,
@@ -321,6 +323,7 @@ sealed interface MainAction {
     data class OpenSubScreen(val screen: SubScreen) : MainAction
     data object CloseSubScreen : MainAction
     data object TestDelays : MainAction
+    data class TestDelay(val group: String, val name: String) : MainAction
     data class SetMode(val mode: TunnelState.Mode) : MainAction
     data class SelectTab(val tab: MainTab) : MainAction
     data class SelectGroup(val index: Int) : MainAction

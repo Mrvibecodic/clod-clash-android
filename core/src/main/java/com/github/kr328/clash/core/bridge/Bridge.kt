@@ -25,7 +25,7 @@ object Bridge {
     external fun nativeStopHttp()
     external fun nativeQueryGroupNames(): String?
     external fun nativeQueryGroup(name: String): String?
-    external fun nativeHealthCheck(completable: CompletableDeferred<Unit>, name: String)
+    external fun nativeHealthCheck(completable: CompletableDeferred<Unit>, name: String, node: String)
     external fun nativeHealthCheckGroups(completable: CompletableDeferred<Unit>, request: String)
     external fun nativeNotifyNetworkChanged(closeConnections: Boolean, holdProbes: Boolean)
     external fun nativeProbeCurrentNodes()
@@ -33,7 +33,7 @@ object Bridge {
     external fun nativeNotifyNetworkReady()
     external fun nativeAwaitNetworkSettled()
     external fun nativeSetCellular(cellular: Boolean): Boolean
-    external fun nativeTestProfileDelays(path: String, cellular: Boolean): String?
+    external fun nativeTestProfileDelays(path: String, cellular: Boolean, node: String): String?
     external fun nativeQueryProfileDelayProgress(): Long
     external fun nativeQueryNodeFingerprints(path: String): String?
     external fun nativeDownloadChecks(request: String): String?
