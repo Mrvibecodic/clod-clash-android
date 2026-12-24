@@ -76,6 +76,7 @@ import com.github.kr328.clash.design.compose.component.NoServersReason
 import com.github.kr328.clash.design.compose.component.Pill
 import com.github.kr328.clash.design.compose.component.RadioOption
 import com.github.kr328.clash.design.compose.component.SyncIcon
+import com.github.kr328.clash.design.compose.component.PullToRefresh
 import com.github.kr328.clash.design.compose.component.SyncIconButton
 import com.github.kr328.clash.design.compose.component.TrafficLimit
 import com.github.kr328.clash.design.compose.component.chipStripScroll
@@ -271,20 +272,25 @@ fun SubscriptionsTab(state: SubscriptionsState, onAction: (MainAction) -> Unit, 
             }
         }
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .selectableGroup(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        PullToRefresh(
+            enabled = !state.updating,
+            onRefresh = { onAction(MainAction.UpdateAllProfiles) },
         ) {
-            items(items = visible, key = { it.profile.uuid.toString() }) { item ->
-                SubscriptionCard(
-                    item = item,
-                    known = groups,
-                    updating = item.profile.uuid in state.updatingUuids,
-                    onAction = onAction,
-                )
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .selectableGroup(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(items = visible, key = { it.profile.uuid.toString() }) { item ->
+                    SubscriptionCard(
+                        item = item,
+                        known = groups,
+                        updating = item.profile.uuid in state.updatingUuids,
+                        onAction = onAction,
+                    )
+                }
             }
         }
     }

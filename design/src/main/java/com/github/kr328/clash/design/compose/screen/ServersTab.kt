@@ -106,6 +106,7 @@ import com.github.kr328.clash.design.util.measuringMinutes
 import com.github.kr328.clash.design.compose.component.NoServersCard
 import com.github.kr328.clash.design.compose.component.ProxyRow
 import com.github.kr328.clash.design.compose.component.chipStripScroll
+import com.github.kr328.clash.design.compose.component.PullToRefresh
 import com.github.kr328.clash.design.compose.component.pingBounds
 import com.github.kr328.clash.design.compose.component.noServersReason
 import com.github.kr328.clash.design.compose.component.GroupIcon
@@ -317,54 +318,59 @@ fun ServersTab(
                 )
             }
 
-            LazyColumn(
-                state = list,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .selectableGroup(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 8.dp,
-                    bottom = 24.dp,
-                ),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            PullToRefresh(
+                enabled = testable && !state.testing,
+                onRefresh = { onAction(MainAction.TestDelays) },
             ) {
-                // Без ключа по имени: ядро допускает одноимённые узлы из разных провайдеров,
-                // а одинаковый ключ роняет список
-                itemsIndexed(items = proxies) { index, proxy ->
-                    ProxyRow(
-                        modifier = if (index == focusRow) Modifier.focusRequester(rowFocus) else Modifier,
-                        title = proxy.title,
-                        subtitle = proxySubtitle(
-                            proxy,
-                            descriptions[proxy.name],
-                            protocols[proxy.name],
-                            hideBadges,
-                            // Заглушки панели в списке нет — и в подписи группы тоже
-                            current = proxy.current.takeIf { it.isNotEmpty() && active?.panel?.hides(it) != true }
-                                ?.let { stringResource(R.string.clod_proxy_now, proxy.currentTitle.ifEmpty { it }.bidiIsolated()) },
-                        ),
-                        delay = proxy.delay,
-                        checking = (group.name to proxy.name) in state.checking,
-                        onCheckDelay = {
-                            if (!state.testing) onAction(MainAction.TestDelay(group.name, proxy.name))
-                        }.takeIf { testable && proxy.hasDelay(state.offline) },
-                        marksOnly = active?.panel?.disablePing == true,
-                        pingBounds = active?.panel.pingBounds(),
-                        selected = proxy.name == group.now,
-                        pinned = proxy.name == group.pinned,
-                        favorite = proxy.name in state.favorites,
-                        // Повторное нажатие на закреплённый узел возвращает автовыбор
-                        onClick = {
-                            onAction(MainAction.SelectProxy(if (proxy.name == group.pinned) "" else proxy.name))
-                        },
-                        onToggleFavorite = { onAction(MainAction.ToggleFavorite(proxy.name)) },
-                        freeze = proxy.name in state.freeze,
-                        onFreezeClick = { onAction(MainAction.ShowFreeze) },
-                        mobileOnly = proxy.name in mobileOnly,
-                        group = proxy.isGroup,
-                    )
+                LazyColumn(
+                    state = list,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .selectableGroup(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 8.dp,
+                        bottom = 24.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // Без ключа по имени: ядро допускает одноимённые узлы из разных провайдеров,
+                    // а одинаковый ключ роняет список
+                    itemsIndexed(items = proxies) { index, proxy ->
+                        ProxyRow(
+                            modifier = if (index == focusRow) Modifier.focusRequester(rowFocus) else Modifier,
+                            title = proxy.title,
+                            subtitle = proxySubtitle(
+                                proxy,
+                                descriptions[proxy.name],
+                                protocols[proxy.name],
+                                hideBadges,
+                                // Заглушки панели в списке нет — и в подписи группы тоже
+                                current = proxy.current.takeIf { it.isNotEmpty() && active?.panel?.hides(it) != true }
+                                    ?.let { stringResource(R.string.clod_proxy_now, proxy.currentTitle.ifEmpty { it }.bidiIsolated()) },
+                            ),
+                            delay = proxy.delay,
+                            checking = (group.name to proxy.name) in state.checking,
+                            onCheckDelay = {
+                                if (!state.testing) onAction(MainAction.TestDelay(group.name, proxy.name))
+                            }.takeIf { testable && proxy.hasDelay(state.offline) },
+                            marksOnly = active?.panel?.disablePing == true,
+                            pingBounds = active?.panel.pingBounds(),
+                            selected = proxy.name == group.now,
+                            pinned = proxy.name == group.pinned,
+                            favorite = proxy.name in state.favorites,
+                            // Повторное нажатие на закреплённый узел возвращает автовыбор
+                            onClick = {
+                                onAction(MainAction.SelectProxy(if (proxy.name == group.pinned) "" else proxy.name))
+                            },
+                            onToggleFavorite = { onAction(MainAction.ToggleFavorite(proxy.name)) },
+                            freeze = proxy.name in state.freeze,
+                            onFreezeClick = { onAction(MainAction.ShowFreeze) },
+                            mobileOnly = proxy.name in mobileOnly,
+                            group = proxy.isGroup,
+                        )
+                    }
                 }
             }
         }
