@@ -32,19 +32,19 @@ grep -q disguiseKeys adapter/fingerprint.go
 # Автовыбор: узел, переставший отвечать, замечается по трафику, после
 # оживления возвращается в выбор; транспорты отставляют старые соединения
 grep -q watchedConn adapter/outboundgroup/silence.go
-grep -q cutPause adapter/outboundgroup/silence.go
+grep -qF 'silent, failed, cuts window' adapter/outboundgroup/silence.go
 grep -qF 'проверен из-за' adapter/outboundgroup/silence.go
 grep -q kindOf adapter/outboundgroup/kind.go
 grep -q nodeOf adapter/parser.go
 grep -q recheckControlPauses adapter/outboundgroup/recheck.go
-grep -q probationOf adapter/outboundgroup/recheck.go
+grep -qF 's.probation = !sameNode(gb.returned, s.node)' adapter/outboundgroup/recheck.go
 grep -q lookAgain adapter/provider/healthcheck.go
 grep -q awaitProbeHold adapter/provider/healthcheck.go
 grep -q roundSilenceLimit adapter/provider/healthcheck.go
 grep -q FreshConns adapter/provider/fresh.go
 grep -q CloseRetired transport/gun/retire.go
 grep -A3 -F 'func (c *Client) ResetNetwork()' transport/xhttp/client.go | grep -qF 'c.CloseRetired()'
-grep -A20 -F 'func (t *PoolClient) ResetNetwork()' transport/tuic/pool_client.go | grep -qF 't.CloseRetired()'
+grep -A20 -F 'func (t *PoolClient) ResetNetwork()' transport/tuic/pool_client.go | grep -qF 't.aside.Close('
 # Отпечаток firefox: ключ GREASE ECH — случайные байты, как у Firefox
 grep -qF 'ext.EncapsulatedKey = key' component/tls/hello.go
 # Исправления из Alpha mihomo: DNS после смены сети, определение домена,
