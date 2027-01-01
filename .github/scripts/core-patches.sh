@@ -54,7 +54,7 @@ grep -qF 'r.group.Reset()' dns/resolver.go
 grep -q shouldCacheSniffFailure component/sniffer/dispatcher.go
 grep -qF 'strings.ToLower(metadata.RuleHost())' rules/common/domain_suffix.go
 grep -qF 'pickLocked(now)' transport/xhttp/reuse.go
-grep -qF 'if version < startVersion' transport/xhttp/browser.go
+grep -qF 'if days < 0 {' transport/xhttp/browser.go
 grep -qF 'int(m.FragCount) != len(d.frags)' transport/hysteria/core/frag.go
 grep -qF 'io.TeeReader(conn, readHMAC)' transport/shadowtls/v2.go
 grep -qF 'dns.msftncsi.com' config/config.go
